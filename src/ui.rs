@@ -132,7 +132,8 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
 
     window.init_layer_shell();
     window.set_layer(Layer::Overlay);
-    window.set_keyboard_mode(KeyboardMode::Exclusive);
+    // Exclusive keyboard focus blocks focus-loss notifications on Umbriel.
+    window.set_keyboard_mode(KeyboardMode::OnDemand);
     window.set_namespace("noir-launcher");
     window.set_anchor(Edge::Top, true);
     window.set_margin(Edge::Top, 280);
@@ -323,6 +324,12 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
         });
     }
     window.add_controller(key_controller);
+
+    window.connect_is_active_notify(|window| {
+        if window.is_visible() && !window.is_active() {
+            window.hide();
+        }
+    });
 
     window.connect_close_request(|window| {
         window.hide();

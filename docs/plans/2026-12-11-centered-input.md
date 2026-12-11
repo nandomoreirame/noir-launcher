@@ -2,8 +2,9 @@
 
 **Goal:** Close the launcher when the window loses focus, and confirm the rest of F1 behaves as the PRD says.
 **Origin:** /dev plan (2026-12-11)
+**Base:** 1c71bd8
 **Kind:** feature
-**Status:** todo
+**Status:** in progress
 **Total Tasks:** 2
 
 ## Read first
