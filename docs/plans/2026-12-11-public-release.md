@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 1f46592edafe351881537a2c8de2529fa389dea5
-**Status:** in review
+**Status:** reviewed
 **Total Tasks:** 7
 
 ## Read first
@@ -151,4 +151,4 @@ Task 6 remains open. RustSec and the secret scans reported no findings. The curr
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| 1 | High | Task 6 (pre-publish audit) is open: `/tmp/noir-release-audit.HmTsT8/report.md` reports `Publication blocked` due to Portuguese prose and direct author/committer email in reachable git history; first remote CI run is also unverified until push | open |
+| 1 | High | Task 6 (pre-publish audit) is open: `/tmp/noir-release-audit.HmTsT8/report.md` reports `Publication blocked` due to Portuguese prose and direct author/committer email in reachable git history; first remote CI run is also unverified until push | wontfix: accepted by maintainer |
