@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::env;
 use std::rc::Rc;
 use std::time::Instant;
@@ -119,7 +119,7 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
 }
 
 fn build_window(app: &Application, log: bool) -> ApplicationWindow {
-    let catalog = Rc::new(build_catalog());
+    let catalog = Rc::new(RefCell::new(build_catalog()));
     let active_submenu: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
 
@@ -196,9 +196,10 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
                 return;
             }
 
+            let catalog = catalog.borrow();
             let pool = match submenu {
                 Some(ref cat) => filter_by_category(cat, &catalog),
-                None => (*catalog).clone(),
+                None => catalog.clone(),
             };
 
             let ranked = rank_items(query, &pool, MAX_VISIBLE_RESULTS);
@@ -338,12 +339,33 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
         });
     }
 
-    window.connect_hide(move |_| {
+    let reindex_pending = Rc::new(Cell::new(false));
+    window.connect_hide(move |window| {
         *active_submenu.borrow_mut() = None;
         entry.set_text("");
         refresh_list("", false);
         if log {
             eprintln!("hidden");
+        }
+
+        if !reindex_pending.replace(true) {
+            let reindex_pending = Rc::clone(&reindex_pending);
+            let catalog = Rc::clone(&catalog);
+            let refresh_list = Rc::clone(&refresh_list);
+            let entry = entry.clone();
+            let scrolled = scrolled.clone();
+            let window = window.downgrade();
+            glib::idle_add_local_once(move || {
+                reindex_pending.set(false);
+                let items = build_catalog();
+                if log {
+                    eprintln!("reindexed {} entries", items.len());
+                }
+                *catalog.borrow_mut() = items;
+                if window.upgrade().is_some_and(|window| window.is_visible()) {
+                    refresh_list(&entry.text(), scrolled.is_visible());
+                }
+            });
         }
     });
 
