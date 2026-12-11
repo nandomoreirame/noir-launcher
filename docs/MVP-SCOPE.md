@@ -46,7 +46,21 @@ These features form a complete vertical slice: open, type, pick, run, close.
 | Feature | ID | Why it can wait |
 |---------|----|-----------------|
 | Category submenus (Apps, Scripts, Install, Webapps, System) | F5 | Search already reaches everything; submenus add browsing |
-| Dimmed backdrop with light blur behind the box (fallback: plain transparency) | F8 | Cosmetic; must not slow the first frame |
+| Compositor dim behind the launcher | F8 | Cosmetic; must not slow the first frame |
+
+#### F8 measurement (2026-12-11)
+
+`scripts/bench-cold-open.sh` measured the same release build on headless Umbriel 1.0.0. Each result is the median of 20 runs after three warmups.
+
+| Metric | No rule | Blur and dim trial | Dim only |
+|---|---:|---:|---:|
+| Cold process | 186.3 ms | 179.8 ms | 190.0 ms |
+| Resident binary command | 64.2 ms | 64.1 ms | 64.2 ms |
+| Resident binary first frame | 64.0 ms | 62.3 ms | 56.9 ms |
+| Resident D-Bus command | 16.3 ms | 16.1 ms | 16.2 ms |
+| Resident D-Bus first frame | 26.4 ms | 25.8 ms | 25.9 ms |
+
+**Selected mode:** dim only, with `dim_behind = 0.5`. Enabling blur made no visible difference behind the opaque box in the capture. The measurement covers launcher timing. The maintainer's ten-open subjective check was not performed because the dim-only fallback was selected.
 
 ### Could Have (P2) - nice to have
 
@@ -238,7 +252,7 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
 ### v1.1 (quick wins)
 
 - Category submenus (F5)
-- Backdrop with light blur (F8)
+- Compositor dim behind the launcher (F8)
 
 ### v1.2
 
