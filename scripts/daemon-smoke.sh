@@ -70,5 +70,11 @@ timeout 5 ./target/release/noir-launcher || fail "third invocation did not exit"
 wait_for_events 'shown
 hidden
 shown'
+timeout 5 ./target/release/noir-launcher || fail "fourth invocation did not exit"
+wait_for_events 'shown
+hidden
+shown
+hidden'
+kill -0 "$daemon" 2>/dev/null || fail "daemon did not survive hiding"
 echo "daemon-smoke: PASS"
 SMOKE

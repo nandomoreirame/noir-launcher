@@ -93,7 +93,7 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
             load_css();
-            build_window(app).upcast()
+            build_window(app, log).upcast()
         });
         let visibility = if window.is_visible() {
             Visibility::Shown
@@ -101,18 +101,8 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
             Visibility::Hidden
         };
         match visibility.toggled() {
-            Visibility::Shown => {
-                window.present();
-                if log {
-                    eprintln!("shown");
-                }
-            }
-            Visibility::Hidden => {
-                window.set_visible(false);
-                if log {
-                    eprintln!("hidden");
-                }
-            }
+            Visibility::Shown => window.present(),
+            Visibility::Hidden => window.hide(),
         }
 
         if bench {
@@ -120,14 +110,15 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
                 "noir-launcher ready in {}ms",
                 start_time.elapsed().as_millis()
             );
-            glib::idle_add_local_once(move || window.close());
+            let app = app.clone();
+            glib::idle_add_local_once(move || app.quit());
         }
     });
 
     app.run()
 }
 
-fn build_window(app: &Application) -> ApplicationWindow {
+fn build_window(app: &Application, log: bool) -> ApplicationWindow {
     let catalog = Rc::new(build_catalog());
     let active_submenu: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
@@ -200,6 +191,7 @@ fn build_window(app: &Application) -> ApplicationWindow {
 
             if query.trim().is_empty() && submenu.is_none() && !force_show {
                 scrolled.set_visible(false);
+                populate_list(&list_box, &[]);
                 current_results.borrow_mut().clear();
                 return;
             }
@@ -228,7 +220,7 @@ fn build_window(app: &Application) -> ApplicationWindow {
         let active_submenu = Rc::clone(&active_submenu);
         let list_box = list_box.clone();
         let entry = entry.clone();
-        let window = window.clone();
+        let window = window.downgrade();
         let refresh_list = Rc::clone(&refresh_list);
 
         Rc::new(move || {
@@ -249,23 +241,27 @@ fn build_window(app: &Application) -> ApplicationWindow {
                 return;
             }
 
-            if execute_item(&item) {
-                window.close();
+            if let Some(window) = window.upgrade() {
+                if execute_item(&item) {
+                    window.hide();
+                }
             }
         })
     };
 
     {
-        let activate_selected = Rc::clone(&activate_selected);
+        let activate_selected = Rc::downgrade(&activate_selected);
         list_box.connect_row_activated(move |_, _| {
-            activate_selected();
+            if let Some(activate_selected) = activate_selected.upgrade() {
+                activate_selected();
+            }
         });
     }
 
     let key_controller = EventControllerKey::new();
     key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
     {
-        let window = window.clone();
+        let window = window.downgrade();
         let list_box = list_box.clone();
         let entry = entry.clone();
         let active_submenu = Rc::clone(&active_submenu);
@@ -281,8 +277,8 @@ fn build_window(app: &Application) -> ApplicationWindow {
                         *active_submenu.borrow_mut() = None;
                         entry.set_text("");
                         refresh_list("", false);
-                    } else {
-                        window.close();
+                    } else if let Some(window) = window.upgrade() {
+                        window.hide();
                     }
                     glib::Propagation::Stop
                 }
@@ -327,11 +323,28 @@ fn build_window(app: &Application) -> ApplicationWindow {
     }
     window.add_controller(key_controller);
 
-    window.connect_show(move |_| {
+    window.connect_close_request(|window| {
+        window.hide();
+        glib::Propagation::Stop
+    });
+
+    {
+        let entry = entry.clone();
+        window.connect_show(move |_| {
+            entry.grab_focus();
+            if log {
+                eprintln!("shown");
+            }
+        });
+    }
+
+    window.connect_hide(move |_| {
         *active_submenu.borrow_mut() = None;
         entry.set_text("");
         refresh_list("", false);
-        entry.grab_focus();
+        if log {
+            eprintln!("hidden");
+        }
     });
 
     window
