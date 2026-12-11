@@ -33,6 +33,13 @@ pub fn execute_item(item: &SearchItem) -> Execution {
                 Execution::Dismiss
             }
         }
+        EntryKind::Emoji { glyph } => {
+            if let Err(error) = copy_to_clipboard(glyph) {
+                eprintln!("noir-launcher: could not copy emoji: {error}");
+                return Execution::Dismiss;
+            }
+            Execution::Launched
+        }
         EntryKind::Submenu { .. } => Execution::KeepOpen,
     }
 }

@@ -147,6 +147,7 @@ pub fn usage_key(item: &SearchItem) -> Option<String> {
     match &item.kind {
         EntryKind::App { exec, .. } => Some(format!("app:{exec}")),
         EntryKind::Script { path, .. } => Some(format!("script:{path}")),
+        EntryKind::Emoji { glyph } => Some(crate::emojis::usage_key_for(glyph)),
         EntryKind::Calc { .. } | EntryKind::Submenu { .. } => None,
     }
 }
@@ -241,6 +242,19 @@ mod tests {
             .persist_launch(&blocked.join("usage.tsv"), "app:example")
             .is_err());
         assert_eq!(usage.count("app:example"), 2);
+    }
+
+    #[test]
+    fn derives_keys_for_emojis() {
+        let item = SearchItem {
+            title: "fire".into(),
+            subtitle: "fire".into(),
+            keywords: vec!["fire".into()],
+            kind: EntryKind::Emoji {
+                glyph: "\u{1F525}".into(),
+            },
+        };
+        assert_eq!(usage_key(&item).as_deref(), Some("emoji:\u{1F525}"));
     }
 
     #[test]

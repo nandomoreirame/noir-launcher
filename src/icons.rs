@@ -48,10 +48,11 @@ impl Glyph {
     }
 }
 
-/// Chooses the Lucide glyph for a row. Apps show their own icon, so they have none.
+/// Chooses the Lucide glyph for a row. Apps show their own icon and emojis
+/// render their own glyph, so neither has a Lucide tile.
 pub fn glyph_for(kind: &EntryKind) -> Option<Glyph> {
     match kind {
-        EntryKind::App { .. } => None,
+        EntryKind::App { .. } | EntryKind::Emoji { .. } => None,
         EntryKind::Calc { .. } => Some(Glyph::Calculator),
         EntryKind::Submenu { .. } => Some(Glyph::Folder),
         EntryKind::Script { category, .. } => Some(if category.eq_ignore_ascii_case("Install") {
@@ -116,6 +117,16 @@ mod tests {
         assert_eq!(classify_icon("firefox"), IconSource::Theme("firefox"));
         let path = "/usr/share/pixmaps/x.png";
         assert_eq!(classify_icon(path), IconSource::File(Path::new(path)));
+    }
+
+    #[test]
+    fn emojis_render_their_own_glyph_without_a_tile() {
+        assert_eq!(
+            glyph_for(&EntryKind::Emoji {
+                glyph: "\u{1F525}".to_string()
+            }),
+            None
+        );
     }
 
     #[test]

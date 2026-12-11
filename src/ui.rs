@@ -583,6 +583,7 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
 
         let category_text = match &item.kind {
             EntryKind::Calc { .. } => "Calculator",
+            EntryKind::Emoji { .. } => "Emoji",
             EntryKind::App { .. } => "Application",
             EntryKind::Script { category, .. } => ["Install", "Webapps", "System"]
                 .into_iter()

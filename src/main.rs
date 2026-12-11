@@ -1,6 +1,7 @@
 mod calc;
 mod cli;
 mod desktop;
+mod emojis;
 mod exec;
 mod icons;
 mod scripts;

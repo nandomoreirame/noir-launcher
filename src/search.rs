@@ -18,6 +18,9 @@ pub enum EntryKind {
         category: String,
         terminal: bool,
     },
+    Emoji {
+        glyph: String,
+    },
     Submenu {
         category: String,
     },
@@ -80,6 +83,8 @@ pub fn fuzzy_score(query: &str, target: &str) -> Option<i32> {
 }
 
 /// Ranks items against `query`, prepending an inline calculator result when applicable.
+///
+/// Queries starting with `:` search only the embedded emoji catalog.
 pub fn rank_items(
     query: &str,
     items: &[SearchItem],
@@ -87,6 +92,9 @@ pub fn rank_items(
     usage: &UsageStore,
 ) -> Vec<SearchItem> {
     let trimmed = query.trim();
+    if trimmed.starts_with(':') {
+        return crate::emojis::search_emojis(trimmed, limit, usage);
+    }
     let mut results = Vec::new();
 
     if let Some(calc_result) = calc::evaluate(trimmed) {
@@ -162,7 +170,7 @@ pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchIte
         .filter(|item| match &item.kind {
             EntryKind::App { .. } => category.eq_ignore_ascii_case("Apps"),
             EntryKind::Script { category: cat, .. } => cat.eq_ignore_ascii_case(category),
-            EntryKind::Calc { .. } | EntryKind::Submenu { .. } => false,
+            EntryKind::Calc { .. } | EntryKind::Emoji { .. } | EntryKind::Submenu { .. } => false,
         })
         .cloned()
         .collect()
@@ -317,6 +325,34 @@ mod tests {
         let ranked = rank_items("2+2*10", &[], 8, &UsageStore::default());
         assert_eq!(ranked[0].title, "22");
         assert_eq!(ranked[0].subtitle, "2+2*10");
+    }
+
+    #[test]
+    fn colon_queries_search_only_the_emoji_catalog() {
+        let items = [app("Fire App")];
+        let usage = UsageStore::default();
+        let ranked = rank_items(":fire", &items, 8, &usage);
+        assert!(!ranked.is_empty());
+        assert!(ranked
+            .iter()
+            .all(|item| matches!(item.kind, EntryKind::Emoji { .. })));
+        assert!(ranked.iter().any(|item| item.title == "fire"));
+    }
+
+    #[test]
+    fn bare_colon_lists_top_emojis_without_touching_the_catalog() {
+        let usage = UsageStore::default();
+        let ranked = rank_items(":", &[], 8, &usage);
+        assert_eq!(ranked.len(), 8);
+        assert!(ranked
+            .iter()
+            .all(|item| matches!(item.kind, EntryKind::Emoji { .. })));
+    }
+
+    #[test]
+    fn plain_queries_never_return_emojis() {
+        let usage = UsageStore::default();
+        assert!(rank_items("fire", &[], 8, &usage).is_empty());
     }
 
     #[test]
