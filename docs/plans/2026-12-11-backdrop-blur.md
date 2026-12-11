@@ -5,7 +5,8 @@
 **Goal:** Dim and blur the desktop behind the launcher with a compositor layer rule, and keep a plain dim as the fallback.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** a1cc60af651686ac08d0361fe556fb48adca4347
+**Status:** in progress
 **Total Tasks:** 3
 
 ## Read first
@@ -62,6 +63,8 @@
 **Refactor:** none
 
 Note: find how Umbriel reloads its config (the docs page above or `umbriel --help`) and reload before testing. Take the screenshot with `grim` or the Umbriel screenshot action, and view it.
+
+**Result:** Umbriel rendered the same background pixels with and without blur. The opaque box covers the layer area where the compositor can blur. The selected rule applies `dim_behind = 0.5` only. The capture shows dimming without a square edge, and an outside click removes the layer and its effect.
 
 ### Task 2: Measure the cost and decide on blur
 
