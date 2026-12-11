@@ -1,0 +1,257 @@
+# noir-launcher - MVP Scope
+
+> **Status:** approved
+> **Created:** 2026-12-11
+> **Related documents:** BRIEF.md (Compact discovery: no PRD, so feature IDs below are local to this file)
+
+---
+
+## MVP Vision
+
+### In one sentence, what the MVP does
+
+A centered Wayland input that launches `.desktop` apps, evaluates math and runs annotated dotfiles scripts, opening in under 50 ms.
+
+### Which hypothesis we are testing
+
+A small purpose-built binary can replace Vicinae for the author's three daily jobs without feeling slower or poorer.
+
+**Cheapest test:** measure cold open of the existing POC with `hyperfine` before adding anything.
+
+### How we will know it worked
+
+| Signal | Target | Deadline |
+|--------|--------|----------|
+| Cold open, shortcut to focused input | Under 50 ms (kill above ~150 ms) | Before the trial starts |
+| Days of use without opening Vicinae | 14 | End of trial |
+
+---
+
+## Scope: What is IN
+
+### Must Have (P0) - no launch without it
+
+| Feature | ID | Why it is indispensable |
+|---------|----|-------------------------|
+| Centered input with gold Terminal Noir border, no list until typing | F1 | The core experience and the speed claim |
+| `.desktop` search and launch with Enter | F2 | Main reason a launcher exists |
+| Inline calculator, copy result on confirm | F3 | Second daily job |
+| Scripts with `# @launcher.*` headers | F4 | The differentiator |
+| Resident daemon mode, window toggled by the shortcut | F6 | Cold open measured at 261 ms; only a prebuilt window gets close to the target |
+
+These features form a complete vertical slice: open, type, pick, run, close.
+
+### Should Have (P1) - important, can wait for v1.1
+
+| Feature | ID | Why it can wait |
+|---------|----|-----------------|
+| Category submenus (Apps, Scripts, Install, Webapps, System) | F5 | Search already reaches everything; submenus add browsing |
+| Dimmed backdrop with light blur behind the box (fallback: plain transparency) | F8 | Cosmetic; must not slow the first frame |
+
+### Could Have (P2) - nice to have
+
+| Feature | ID |
+|---------|----|
+| Ranking by usage frequency | F7 |
+
+---
+
+## Scope: What is OUT
+
+### Explicitly out of the MVP
+
+| Item | Justification |
+|------|---------------|
+| Clipboard history | A dedicated OS tool exists, and history needs a resident daemon |
+| File search | Same: dedicated tools exist and indexing costs weight |
+| Emoji picker | Rarely used; dedicated tools exist |
+| Raycast-compatible extensions | They are the bloat that motivated leaving Vicinae |
+| Other desktops and compositors | Single-user tool; revisit only if others ask after publishing |
+
+### Common temptations to avoid
+
+| Temptation | Why it is a trap | What to do instead |
+|------------|------------------|--------------------|
+| Add a plugin system | Recreates the ecosystem being removed | Add a script header field instead |
+| Add a config UI | One user, one theme | Edit the CSS and a small config file |
+| Add always-on daemon first | Hides a slow cold open | Measure cold open first |
+
+---
+
+## Simplification Decisions
+
+### UI toolkit
+
+- **Decision:** Rust with GTK4 and `gtk4-layer-shell`; CSS for the Terminal Noir input.
+- **Discarded:** Quickshell/QML (separate runtime), TUI (needs a terminal window).
+- **Accepted consequence:** GTK4 startup cost must be measured and may force daemon mode.
+
+### Script discovery
+
+- **Decision:** headers at the top of each script (`# @launcher.title`, `category`, `description`, `keywords`, `terminal`).
+- **Discarded:** a central catalog file (drifts from the scripts).
+- **Accepted consequence:** scripts need a one-time annotation pass.
+
+### Resolved in grilling
+
+Grilling skipped (Compact depth).
+
+---
+
+## Personas in the MVP
+
+### Main persona (total focus)
+
+The author, on CachyOS with Umbriel (niri). Every scope decision serves this setup.
+
+### Personas out of the MVP
+
+| Persona | Why they stay out |
+|---------|-------------------|
+| Other desktop users | No way to test; code is public but unsupported beyond the author's setup |
+| Raycast extension users | The product deliberately drops extensions |
+
+---
+
+## Critical Flows
+
+### Flow 1: launch an app
+
+1. Press the shortcut; the input appears centered and empty.
+2. Type part of the app name; matches appear.
+3. Press Enter; the app starts and the launcher closes.
+
+**Acceptable friction:** plain ranking (no frequency boost).
+**Unacceptable friction:** open time above target; input losing focus.
+
+### Flow 2: calculate
+
+1. Type `2+2*10`.
+2. The result appears inline.
+3. Press Enter; the result is copied and the launcher closes.
+
+### Flow 3: run a script
+
+1. Type a title or keyword from a `# @launcher.title` header.
+2. Press Enter; the script runs (in a terminal if `terminal` is true).
+
+---
+
+## MVP Stack
+
+### Final choices
+
+| Layer | Choice | Reason |
+|-------|--------|--------|
+| Language | Rust (edition 2021) | Author's stack; small native binary |
+| UI | `gtk4` 0.9 + `gtk4-layer-shell` 0.4 | Layer-shell overlay with CSS styling |
+| Theme | Terminal Noir (Noir variant) | Personal-project standard |
+| Tests | `cargo test` | Logic modules are unit tested |
+
+### What NOT to use
+
+| Technology | Why the complexity does not pay off now |
+|------------|-----------------------------------------|
+| Heavy IPC framework | `gio::Application` single-instance activation is enough |
+| Plugin API | Recreates the removed ecosystem |
+| Async runtime | Nothing blocks long enough to justify it |
+
+---
+
+## Estimated Timeline
+
+| Phase | Effort | Delivery |
+|-------|--------|----------|
+| Measure and harden POC | Baseline pending | Cold-open numbers, tests for edge cases |
+| Wire into niri and annotate scripts | Baseline pending | Shortcut bound, first catalog annotated |
+| Trial | 14 days | Daily use without Vicinae |
+
+### Milestones
+
+- [x] **M1:** cold open measured with `hyperfine` and recorded here. 2026-12-11, release build, 20 runs, 3 warmup, `NOIR_LAUNCHER_BENCH=1`: median 261 ms (min 198, max 311). Time to first window 135 to 205 ms (about 65 ms GTK init, 4 ms catalog, 60 ms layer-shell present). Above the 150 ms kill threshold: H1 refuted for now; next try `ApplicationFlags::NON_UNIQUE`, then daemon mode (F6).
+- [ ] **M2:** shortcut bound in niri and 10 daily scripts annotated
+- [ ] **M3:** 14-day trial completed
+
+**Real hours per week:** baseline pending.
+
+---
+
+## Definition of Done
+
+### Functionality
+
+- [ ] F1 to F4 implemented and used from the real shortcut
+- [ ] Cold open under 50 ms, measured and recorded
+- [ ] `2+2*10` shows 22 inline and copies it on Enter
+- [ ] At least 10 scripts annotated and launching correctly
+
+### Quality
+
+- [ ] `cargo clippy` and `cargo fmt --check` clean
+- [ ] `cargo test` passing
+- [ ] Every command runs from a clean checkout via the README
+
+### Deploy
+
+- [ ] Public GitHub repository with README, LICENSE and security note
+- [ ] Install steps documented (build and niri shortcut)
+
+### Real use
+
+- [ ] 14 consecutive days without opening Vicinae for these three jobs
+
+---
+
+## Risks and Mitigations
+
+| # | Risk | Probability | Impact | Mitigation | Plan B |
+|---|------|-------------|--------|------------|--------|
+| RISK-001 | Cold open above 50 ms | Occurred (261 ms) | High | Resident daemon mode (F6), now P0 | Evaluate `GSK_RENDERER=cairo`; as a last resort drop GTK for raw Wayland |
+| RISK-002 | Layer-shell quirks on Umbriel/niri | Low | High | Test on the real shortcut | Drop to a normal window as a stopgap |
+| RISK-003 | It never ends | Medium | Medium | Countable Definition of Done | Cut F5 and F8, ship F1 to F4 and F6 |
+| RISK-005 | The F8 backdrop slows the first frame | Medium | Medium | Measure with and without it | Plain transparency, or drop F8 |
+
+---
+
+## Hypotheses to Validate
+
+| # | Hypothesis | How to validate | Refutation signal |
+|---|------------|-----------------|-------------------|
+| H1 | GTK4 opens cold in under 50 ms | `hyperfine`, 20 runs | Median above 150 ms. **Refuted on 2026-12-11: median 261 ms.** |
+| H3 | A resident window shows within 50 ms of the shortcut | Measure shortcut to first frame, 20 runs | Median above 150 ms |
+| H2 | Annotated scripts cover daily use | Count launches vs. headers | Daily scripts without headers |
+
+---
+
+## Post-MVP Next Steps
+
+### v1.1 (quick wins)
+
+- Category submenus (F5)
+- Backdrop with light blur (F8)
+
+### v1.2
+
+- Usage-frequency ranking (F7)
+
+### v2.0 (expansion)
+
+- None planned.
+
+---
+
+## Golden Rule
+
+> "Can I validate that a small binary replaces Vicinae WITHOUT this feature?"
+
+If the answer is yes, the feature does not go in the MVP.
+
+## Launch Foundations
+
+- [x] Web-only items skipped (desktop tool, no web surface).
+- [ ] Large app icon for the desktop entry. Reuse supplied identity; never invent a logo.
+- [ ] CI runs `cargo test`, `clippy` and `fmt --check` on push or PR.
+- [ ] Dependabot or Renovate scans dependencies.
+- [ ] Secrets stay out of tracked files; local environment files are ignored.
+- [ ] README commands run from a clean documented setup.
+- [ ] No absolute home paths or personal data in tracked files (public repository).
