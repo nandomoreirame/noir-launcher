@@ -6,7 +6,7 @@ window {
   background-color: #0B0B0C;
   border: 2px solid #F5A623;
   border-radius: 8px;
-  padding: 12px;
+  padding: 12px 18px;
 }
 
 .submenu-badge {
@@ -31,8 +31,8 @@ entry.search-input {
   border: none;
   outline: none;
   box-shadow: none;
-  min-height: 32px;
-  padding: 2px 0;
+  min-height: 40px;
+  padding: 0 10px;
 }
 
 entry.search-input text {
@@ -41,13 +41,16 @@ entry.search-input text {
 
 entry.search-input placeholder {
   color: #A1A1AA;
+  opacity: 1;
 }
 
 .results-scroll {
   background: transparent;
-  margin-top: 8px;
+  /* GTK leaves 8px under the list; the Paper design closes the box after 12px of padding. */
+  margin-bottom: -8px;
+  margin-top: 0;
   border-top: 1px solid #222226;
-  padding-top: 6px;
+  padding-top: 8px;
 }
 
 list.results-list {

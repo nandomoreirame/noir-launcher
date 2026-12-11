@@ -91,8 +91,8 @@ pub fn rank_items(
 
     if let Some(calc_result) = calc::evaluate(trimmed) {
         results.push(SearchItem {
-            title: format!("= {calc_result}"),
-            subtitle: format!("Calculate {trimmed} (Enter copies)"),
+            title: calc_result.clone(),
+            subtitle: trimmed.to_string(),
             keywords: vec![],
             kind: EntryKind::Calc {
                 expression: trimmed.to_string(),
@@ -310,6 +310,13 @@ mod tests {
         let mid = fuzzy_score("gho", "Big Host").unwrap();
         assert!(prefix > mid);
         assert_eq!(fuzzy_score("xyz", "Ghostty"), None);
+    }
+
+    #[test]
+    fn calculator_row_shows_the_result_and_the_expression() {
+        let ranked = rank_items("2+2*10", &[], 8, &UsageStore::default());
+        assert_eq!(ranked[0].title, "22");
+        assert_eq!(ranked[0].subtitle, "2+2*10");
     }
 
     #[test]
