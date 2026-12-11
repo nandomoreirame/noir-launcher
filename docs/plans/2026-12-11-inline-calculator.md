@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** c66b0691cbad400f0aac9d4a1db6b34cb40fffee
-**Status:** in progress
+**Status:** done
 **Total Tasks:** 2
 
 ## Read first
