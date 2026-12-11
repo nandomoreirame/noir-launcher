@@ -168,8 +168,17 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
 
 ### Milestones
 
-- [x] **M1:** cold open measured with `hyperfine` and recorded here. 2026-12-11, release build, 20 runs, 3 warmup, `NOIR_LAUNCHER_BENCH=1`: median 261 ms (min 198, max 311). Time to first window 135 to 205 ms (about 65 ms GTK init, 4 ms catalog, 60 ms layer-shell present). Above the 150 ms kill threshold: H1 refuted for now; next try `ApplicationFlags::NON_UNIQUE`, then daemon mode (F6).
-  - Resident activation on 2026-12-11 (Umbriel, release, `hyperfine` 1.20.0, 20 runs, 3 warmups): 46.6 ms median for a second binary invocation and 8.8 ms median for a direct `gdbus` activation. These are command wall times. Keep the existing shortcut command (`target/release/noir-launcher`).
+- [x] **M1:** cold open measured with `hyperfine` and recorded here. 2026-12-11, release build, 20 runs, 3 warmup, `NOIR_LAUNCHER_BENCH=1`: median 261 ms (min 198, max 311). Time to first window 135 to 205 ms (about 65 ms GTK init, 4 ms catalog, 60 ms layer-shell present). The result exceeded the 150 ms kill threshold and refuted H1. It prompted resident daemon mode (F6).
+  - Initial resident activation on 2026-12-11 took 46.6 ms for the binary and 8.8 ms for a direct `gdbus` call (command wall times, 20 runs, 3 warmups).
+  - Final baseline on 2026-12-11 used the release build on Umbriel, with 20 runs and 3 warmups per result. Reproduce it with `cargo build --release` and `GSK_RENDERER=cairo sh scripts/bench-cold-open.sh` in a Wayland session. The script measures cold process wall time with `hyperfine` 1.20.0. It measures resident visibility from command dispatch to the first frame timestamp reported by the compositor through GTK.
+
+  | Renderer | Cold process | Binary command | Binary first frame | D-Bus shortcut command | D-Bus shortcut first frame |
+  |----------|-------------:|---------------:|-------------------:|--------------------------:|---------------------------:|
+  | Default | 249.8 ms | 64.4 ms | 77.0 ms | 16.4 ms | 33.9 ms |
+  | Cairo | 174.2 ms | 64.2 ms | 66.9 ms | 16.4 ms | 39.1 ms |
+
+  - The final binary invocation exceeded 50 ms. The Umbriel shortcut runs `sh "$HOME/hub/projects/devtools/noir-launcher/scripts/toggle.sh"`. The script activates the daemon over D-Bus and starts the release binary when activation is unavailable.
+  - Keep the default renderer. Side-by-side captures of the empty input and search results showed pixel differences with cairo. The default renderer also had the faster resident shortcut in this run.
 - [ ] **M2:** shortcut bound in niri and 10 daily scripts annotated
 - [ ] **M3:** 14-day trial completed
 
@@ -219,7 +228,7 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
 | # | Hypothesis | How to validate | Refutation signal |
 |---|------------|-----------------|-------------------|
 | H1 | GTK4 opens cold in under 50 ms | `hyperfine`, 20 runs | Median above 150 ms. **Refuted on 2026-12-11: median 261 ms.** |
-| H3 | A resident window shows within 50 ms of the shortcut | Measure shortcut to first frame, 20 runs | Median above 150 ms |
+| H3 | A resident window shows within 50 ms of the shortcut | Measure shortcut to first presented frame, 20 runs | Median above 150 ms. **Confirmed on 2026-12-11 at 33.9 ms with the D-Bus shortcut.** |
 | H2 | Annotated scripts cover daily use | Count launches vs. headers | Daily scripts without headers |
 
 ---

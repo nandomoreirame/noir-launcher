@@ -322,7 +322,7 @@ Keep one process resident and toggle its window from the shortcut. Decided on 20
 
 **Acceptance criteria**
 
-- [ ] Off by default; documented as a fallback only
+- [x] The shortcut starts the launcher when absent. Further activations toggle the same process and reset the input on hide.
 
 **Out of scope for this feature**
 
@@ -467,7 +467,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 
 ### Performance
 
-- Under 50 ms from shortcut to focused input with the resident window; kill threshold about 150 ms. Cold-start baseline without a daemon: 261 ms median (2026-12-11).
+- Under 50 ms from shortcut to focused input with the resident window. The kill threshold is about 150 ms. The D-Bus shortcut reached the first presented frame in 33.9 ms median on 2026-12-11. The release cold-process median was 249.8 ms.
 - Indexing apps and scripts must not delay the first frame noticeably.
 
 ### Security
@@ -531,7 +531,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 | # | Hypothesis | Cheapest test | Confirmed if | Refuted if |
 |---|------------|---------------|--------------|------------|
 | H1 | A GTK4 binary opens cold in under 50 ms | `hyperfine`, 20 runs on the real shortcut | Median under 50 ms | Median above 150 ms. **Refuted on 2026-12-11: 261 ms (142 ms with the cairo renderer)** |
-| H3 | A resident window shows within 50 ms of the shortcut | Measure shortcut to first frame, 20 runs | Median under 50 ms | Median above 150 ms |
+| H3 | A resident window shows within 50 ms of the shortcut | Measure shortcut to first presented frame, 20 runs | Median under 50 ms. **Confirmed on 2026-12-11 at 33.9 ms via D-Bus.** | Median above 150 ms |
 | H2 | Annotated scripts cover the author's daily script use | Count scripts launched per day vs. annotated | Every daily script has a header | Frequently launched scripts have none |
 
 ---
@@ -540,17 +540,17 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 
 ### North Star
 
-**Time to visible:** under 50 ms from shortcut to focused input. The cold-start baseline (no daemon) is 261 ms; the resident-window figure is pending measurement.
+**Time to visible:** under 50 ms from shortcut to focused input. The resident D-Bus shortcut reached the first presented frame in 33.9 ms median.
 
 ### Per feature
 
 | Feature | Metric | Target |
 |---------|--------|--------|
-| F1 | Cold open median | Under 50 ms, baseline pending |
+| F1 | Cold process median | Measured at 249.8 ms with the default renderer |
 | F2 | Apps launched through the launcher instead of Vicinae | All, over the 14-day trial |
 | F3 | Calculations done outside the launcher | None, over the 14-day trial |
 | F4 | Annotated daily scripts | At least 10 |
-| F6 | Shortcut-to-visible time, resident window | Under 50 ms, baseline pending |
+| F6 | Shortcut-to-visible time, resident window | Under 50 ms, measured at 33.9 ms with the D-Bus shortcut |
 | F8 | Added time vs. no backdrop | Under 10 ms, baseline pending |
 
 ---
