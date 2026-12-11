@@ -319,6 +319,7 @@ Keep one process resident and toggle its window from the shortcut. Decided on 20
 |---|-------------|
 | F6.1 | WHEN the launcher runs THEN the system SHALL keep a single resident instance and toggle its window on each invocation |
 | F6.2 | WHEN the window closes THEN the system SHALL keep the process alive and reset the input and results |
+| F6.3 | WHEN the process starts with `--background` THEN the system SHALL keep the window hidden, and a second `--background` run SHALL exit without toggling the window |
 
 **Acceptance criteria**
 
@@ -327,6 +328,7 @@ Keep one process resident and toggle its window from the shortcut. Decided on 20
 **Out of scope for this feature**
 
 - Any IPC beyond toggling the window.
+- Starting the process at login: the compositor autostart list runs `noir-launcher --background`; the program installs no service of its own.
 
 ### F7: Usage-frequency ranking
 

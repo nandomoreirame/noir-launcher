@@ -32,27 +32,30 @@ Requirements:
 ```sh
 git clone https://github.com/nandomoreirame/noir-launcher.git
 cd noir-launcher
-cargo build --release
-sh scripts/toggle.sh
+sh scripts/install.sh
 ```
 
-The last command starts the resident process and shows the window. Run it again to hide the window.
+The installer builds the release binary and copies two files into `~/.local/bin`: `noir-launcher` and `noir-launcher-toggle`. Pass `--prefix DIR` to install under another directory, or `--skip-build` to copy an existing release build. Run `sh scripts/install.sh --uninstall` to remove both files.
+
+Run `noir-launcher-toggle` to start the resident process and show the window. Run it again to hide the window.
 
 ## Usage
 
-Bind a shortcut to `scripts/toggle.sh`. It toggles the resident window over D-Bus or starts the release binary. Replace the example path with the location of your checkout.
+Bind a shortcut to `noir-launcher-toggle`. It toggles the resident window over D-Bus, and starts `noir-launcher` when no process is running.
 
 For Umbriel, add this binding to `[keybinds]`:
 
 ```toml
-"Mod+D" = { action = "spawn sh /path/to/noir-launcher/scripts/toggle.sh", repeat = false }
+"Mod+D" = { action = "spawn $HOME/.local/bin/noir-launcher-toggle", repeat = false }
 ```
 
 For niri, add this binding inside `binds { ... }`:
 
 ```kdl
-Mod+D repeat=false { spawn "sh" "/path/to/noir-launcher/scripts/toggle.sh"; }
+Mod+D repeat=false { spawn "sh" "-c" "$HOME/.local/bin/noir-launcher-toggle"; }
 ```
+
+To make the first key press instant, start the resident process at login with the window hidden. Add `$HOME/.local/bin/noir-launcher --background` to your compositor's autostart list. Running that command while the launcher is already up does nothing.
 
 Type to search. Press Enter to open the selected item. Press Esc to close.
 
