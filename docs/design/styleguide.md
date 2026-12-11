@@ -1,9 +1,9 @@
 ---
 sources:
-  design_md: 57149b4ed309d6262b0fc3b863b18b4f471cd16798a516429e534b05c47a8f76
-  css: 70f0054fad0cb03fa5196b08ae1730fb5e461d9a9e75603778a5c2dcb4764f11
+  design_md: dfae84bafa096cc8520eca51cc041d087e66ae92b09c923e574f51f9a235241b
+  css: d67094f6e1c75639b6072eddfb14d9bced0e2775eaf4c61d27551cc77fff9d8b
   components: none (GTK app, no component library; widgets are styled by src/style.css)
-generated: 2026-12-11
+generated: 2026-12-11 (refreshed after the design refinement)
 ---
 
 # noir-launcher styleguide
@@ -36,11 +36,13 @@ Scale 4, 8, 12, 16, 24. Radius: 4 reserved, 6 tiles and badges, 8 rows and the b
 
 | Name | CSS class | Notes |
 |---|---|---|
-| Box | `.launcher-box` | 640px wide, background, 2px primary border, radius 8, padding 12 |
-| Input | `entry.search-input` | Transparent, 16px, caret primary |
-| Row | `row.result-row` | Height 40, padding 8 10, radius 8; selected uses secondary |
-| Icon tile | new | 32px slot, shrink-0; app icons 28px image, script icons 18px glyph on a card tile |
-| Category | `.row-badge` | Right slot 88px wide, right-aligned, muted 12px |
+| Box | `.launcher-box` | 640px wide, background, 2px primary border, radius 8, padding 12px vertical and 18px horizontal (GTK adds a 6px shift, so 18px gives the 14px inset of the Paper design) |
+| Input | `entry.search-input` | Transparent, 40px high, 10px horizontal padding, 16px, caret primary, placeholder `muted-foreground` at full opacity |
+| Row | `row.result-row` | Height 40, padding 0 10, radius 8, rows 2px apart; selected uses secondary |
+| Icon slot | `CenterBox` in `populate_list` | 32px, fixed; app icons 28px with no tile |
+| Glyph tile | `.glyph-tile` | 32px, `surface` background, 1px border, radius 6, 18px Lucide glyph |
+| Calculator row | `.calc-row` | Title and subtitle in JetBrains Mono |
+| Category | `.row-category` | Right slot 88px wide, right-aligned, muted 12px |
 
 ## Patterns
 
@@ -48,7 +50,7 @@ List row: [icon slot 32] [title + inline muted subtitle, flex 1] [category slot 
 
 ## Icons
 
-App icons come from the system icon theme (Terminal-Noir inherits Adwaita and hicolor). Script icons are Lucide, 18px, stroke 2, muted, from `lucide_svg.py`.
+App icons come from the system icon theme (Terminal-Noir inherits Adwaita and hicolor). Script, calculator and menu glyphs are Lucide, 18px, stroke 2, embedded from `assets/icons/` (ISC license in `assets/icons/LICENSE`).
 
 ## Rules
 

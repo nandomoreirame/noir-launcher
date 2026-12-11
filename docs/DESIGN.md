@@ -1,6 +1,6 @@
 ---
 version: alpha
-status: draft # /design document sets final after extracting the built system
+status: final # extracted from src/style.css and src/ui.rs on 2026-12-11
 name: noir-launcher
 description: "A single centered input in Terminal Noir (Noir variant), with near-black surfaces, one amber accent and no decoration."
 colors:
@@ -35,14 +35,14 @@ typography:
     lineHeight: 1.4
   label-sm:
     fontFamily: Inter
-    fontSize: 11px
+    fontSize: 12px
     fontWeight: 600
     lineHeight: 1
   mono:
     fontFamily: JetBrains Mono
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 1.5
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 1.4
 rounded:
   sm: 4px
   md: 6px
@@ -51,6 +51,7 @@ rounded:
 spacing:
   xs: 4px
   sm: 8px
+  row: 10px
   md: 12px
   lg: 16px
   xl: 24px
@@ -60,18 +61,34 @@ components:
     textColor: "{colors.foreground}"
     rounded: "{rounded.lg}"
     padding: "{spacing.md}"
+  search-input:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.display}"
+    padding: "{spacing.row}"
   result-row:
     backgroundColor: "{colors.background}"
     textColor: "{colors.foreground}"
     typography: "{typography.headline-md}"
     rounded: "{rounded.lg}"
-    padding: "{spacing.sm}"
+    padding: "{spacing.row}"
   result-row-selected:
     backgroundColor: "{colors.secondary}"
     textColor: "{colors.primary}"
     typography: "{typography.headline-md}"
     rounded: "{rounded.lg}"
-    padding: "{spacing.sm}"
+    padding: "{spacing.row}"
+  glyph-tile:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.muted-foreground}"
+    rounded: "{rounded.md}"
+    size: 32px
+  calculator-row:
+    backgroundColor: "{colors.secondary}"
+    textColor: "{colors.primary}"
+    typography: "{typography.mono}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.row}"
   backdrop:
     backgroundColor: "{colors.scrim}" # Paper reference
   badge:
@@ -103,9 +120,9 @@ One neutral family stepped by luminance, plus one accent.
 - **Primary (#F5A623):** the amber accent. Border of the launcher box, caret, selected row title. Used only where the eye should go.
 - **Secondary (#18181B):** elevated surface; selected row background.
 - **Tertiary (#34D399):** emerald status color, reserved for success feedback if any is added.
-- **Neutral (#6B6B74):** faint text; placeholder and delimiters of interactive targets.
+- **Neutral (#6B6B74):** faint text, reserved. The built UI does not use it: the placeholder uses `muted-foreground`, because `neutral` fails the 4.5:1 contrast on `background`.
 
-Surfaces: `background` #0B0B0C for the box, `surface` #121214 for badges, `border` #222226 for hairlines. Text: `foreground` #F4F4F5, `muted-foreground` #A1A1AA.
+Surfaces: `background` #0B0B0C for the box, `surface` #121214 for badges and icon tiles, `border` #222226 for hairlines. Text: `foreground` #F4F4F5, `muted-foreground` #A1A1AA.
 
 Minimum contrast 4.5:1 for normal text and 3:1 for large text and icons. No information is conveyed by color alone: the selected row also changes its title color and background.
 
@@ -118,9 +135,9 @@ Minimum contrast 4.5:1 for normal text and 3:1 for large text and icons. No info
 ## Typography
 
 - **Inter:** all interface text (input, titles, subtitles, badges).
-- **JetBrains Mono:** calculator results and any key or identifier shown, with tabular numbers.
+- **JetBrains Mono:** the calculator row only: the result at 14px semibold and the expression at 12px.
 
-Input 16px, result title 14px semibold, subtitle 12px, badge 11px. Running text is never long enough to need a measure rule: each row is one line.
+Input 16px, result title 14px semibold, subtitle and category 12px, submenu badge 12px semibold. Running text is never long enough to need a measure rule: each row is one line.
 
 ### Named Rules
 
@@ -129,9 +146,11 @@ Input 16px, result title 14px semibold, subtitle 12px, badge 11px. Running text 
 
 ## Layout
 
-One box centered on the screen, fixed comfortable width (about 640px, to confirm on the real setup), height grows with the result list up to a cap, then scrolls. The input row holds an optional submenu badge and the input. The list sits under a 1px hairline.
+One box centered horizontally, 640px wide, 280px below the top edge. Its height grows with the result list up to a cap, then scrolls. The input row is 40px high and holds an optional submenu badge and the input. The list sits under a 1px hairline with 8px above the first row.
 
-Spacing uses the scale in the front matter (4, 8, 12, 16, 24). No value outside the scale. There are no breakpoints: the box is an overlay, not a page.
+Every row is 40px high with 10px of horizontal padding and 12px between its three lanes: a 32px icon slot, one text line (title and subtitle on the same baseline, 8px apart) and an 88px category slot aligned to the right. Rows are 2px apart.
+
+Spacing uses the scale in the front matter (4, 8, 12, 16, 24) plus the 10px row inset. No value outside the scale. There are no breakpoints: the box is an overlay, not a page.
 
 ## Elevation & Depth
 
@@ -146,11 +165,11 @@ For F8, Umbriel dims the output below the `noir-launcher` layer with `dim_behind
 - Chips and key hints: 4px (`rounded.sm`).
 - Never pills.
 
-Borders are 1px hairlines in `border`; the launcher box uses a 2px primary border as intentional emphasis. No icon library in the MVP; app icons come from the icon theme.
+Borders are 1px hairlines in `border`; the launcher box uses a 2px primary border as intentional emphasis. App icons come from the system icon theme at 28px inside the 32px slot, with no tile. Scripts, the calculator and submenus use Lucide glyphs (ISC license) at 18px with a 2px stroke, in a 32px tile with a 1px border and a 6px radius: `package`, `globe`, `settings`, `terminal`, `calculator` and `folder`. The glyph is `muted-foreground`, and amber for the calculator.
 
 ## Components
 
-Own GTK widgets styled with CSS. Components: `launcher-box`, `search-input`, `submenu-badge`, `result-row`, `result-row-selected`, `badge`.
+Own GTK widgets styled with CSS. Components: `launcher-box`, `search-input`, `submenu-badge`, `result-row`, `result-row-selected`, `glyph-tile`, `calculator-row` and the 88px category label. The placeholder reads `Search apps, scripts or type a calculation`.
 
 Every interactive component has `default`, `focus-visible` and `selected` states. Hover is absent by design (keyboard only). Screens: `empty` (input only), `results`, `no-results` (empty list) and `calculator` (mono result row). There is no loading state because indexing finishes before the first frame; if that stops being true, measure it as a cold-open regression.
 
