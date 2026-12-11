@@ -5,7 +5,8 @@
 **Goal:** Install noir-launcher in `~/.local/bin`, start it hidden at login, and bind Super+D and Ctrl+Space to it in place of Vicinae.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** 01499cdf1d49a508676ec508423de0bae56f2a50
+**Status:** done
 **Total Tasks:** 6
 
 ## Read first
@@ -136,3 +137,14 @@ Note: `toggle.sh` looks for the binary in this order: next to the script, then `
 **Refactor:** none
 
 Note: the key presses need the maintainer. Ask for them at the end and list what to press. Report any step the agent could not run.
+
+## Verification
+
+- `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` passed (49 tests). `sh scripts/install-test.sh` printed `install-test: PASS` and `sh scripts/daemon-smoke.sh` printed `daemon-smoke: PASS`. `check_test_tamper.py` printed `OK no test weakened`.
+- Red evidence: `cargo test cli` failed to compile before `parse_args`, `Mode` and `UsageError` existed. `sh scripts/daemon-smoke.sh` failed with `Unknown option --background` and `FAIL (background daemon exited)` before the flag existed. `sh scripts/install-test.sh` failed with `scripts/install.sh: No such file or directory` before the installer existed.
+- Design change during Task 2: a manual `register` call left a GLib warning, so `--background` now travels through the `command-line` signal (`HANDLES_COMMAND_LINE`). A hold taken at `startup` keeps the hidden primary alive. The smoke log has no warning.
+- Installed with `sh scripts/install.sh`: `noir-launcher` and `noir-launcher-toggle` sit in `~/.local/bin`. Four toggles left one process. A `--background` start showed no window in a screenshot, a second `--background` run exited 0 without a toggle, and an Activate call showed and hid the window (log: `shown`, `hidden`, `shown`).
+- Umbriel config: `Mod+D` and `Ctrl+Space` run `$HOME/.local/bin/noir-launcher-toggle`; the old Vicinae line stays as a comment; both `autostart` arrays end with `$HOME/.local/bin/noir-launcher --background`. Both TOML files parse, and `umbriel msg config-reload` returned 0. The Vicinae binds for clipboard, emoji and file search are unchanged, and `vicinae ping` answers.
+- Benchmark: see the global install note in `docs/MVP-SCOPE.md`. The D-Bus shortcut first frame is 2.1 ms above the baseline.
+- Not run by the agent: real key presses (`Super+D`, `Ctrl+Space`, `Mod+Alt+V`) and a fresh login to confirm the autostart. One early screenshot taken right after a `--background` start showed the box; three later captures did not, and the smoke test never logs `shown` for that start, so it was not reproduced.
+- The edits in `~/.dotfiles/configs/umbriel/` are uncommitted in the dotfiles repository, as the plan requires.
