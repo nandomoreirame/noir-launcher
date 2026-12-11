@@ -1,4 +1,5 @@
 mod calc;
+mod cli;
 mod desktop;
 mod exec;
 mod icons;
@@ -12,5 +13,23 @@ use std::time::Instant;
 
 fn main() -> gtk4::glib::ExitCode {
     let start_time = Instant::now();
-    ui::run(start_time)
+    let mode = match cli::parse_args(std::env::args().skip(1)) {
+        Ok(mode) => mode,
+        Err(error) => {
+            eprintln!("noir-launcher: {}", error.0);
+            eprintln!("{}", cli::USAGE);
+            return gtk4::glib::ExitCode::from(2);
+        }
+    };
+    match mode {
+        cli::Mode::Help => {
+            println!("{}", cli::USAGE);
+            gtk4::glib::ExitCode::SUCCESS
+        }
+        cli::Mode::Version => {
+            println!("{}", cli::version_line());
+            gtk4::glib::ExitCode::SUCCESS
+        }
+        cli::Mode::Normal | cli::Mode::Background => ui::run(start_time),
+    }
 }
