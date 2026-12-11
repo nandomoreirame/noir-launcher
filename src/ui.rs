@@ -9,13 +9,15 @@ use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Application, ApplicationWindow, Box as GtkBox, CssProvider, Entry, EventControllerKey, Label,
-    ListBox, ListBoxRow, Orientation, PolicyType, ScrolledWindow, SelectionMode,
+    Application, ApplicationWindow, Box as GtkBox, CenterBox, CssProvider, Entry,
+    EventControllerKey, Label, ListBox, ListBoxRow, Orientation, PolicyType, ScrolledWindow,
+    SelectionMode,
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::exec::{execute_item, Execution};
+use crate::icons::app_icon;
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
 use crate::usage::{state_file, usage_key, UsageStore};
@@ -457,9 +459,15 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
 
     for item in items {
         let row_box = GtkBox::new(Orientation::Horizontal, 12);
-        let icon_slot = GtkBox::new(Orientation::Horizontal, 0);
+        let icon_slot = CenterBox::new();
         icon_slot.set_size_request(32, 32);
         icon_slot.set_valign(gtk4::Align::Center);
+        if let EntryKind::App { icon, .. } = &item.kind {
+            let image = app_icon(icon.as_deref(), &list_box.display());
+            image.add_css_class("app-icon");
+            image.set_valign(gtk4::Align::Center);
+            icon_slot.set_center_widget(Some(&image));
+        }
         let text_line = GtkBox::new(Orientation::Horizontal, 8);
         text_line.set_hexpand(true);
 

@@ -1,6 +1,7 @@
 mod calc;
 mod desktop;
 mod exec;
+mod icons;
 mod scripts;
 mod search;
 mod ui;

@@ -91,3 +91,7 @@ list.results-list row.result-row:selected .row-title {
   font-family: "Inter", sans-serif;
   font-size: 12px;
 }
+
+.app-icon {
+  color: #A1A1AA;
+}
