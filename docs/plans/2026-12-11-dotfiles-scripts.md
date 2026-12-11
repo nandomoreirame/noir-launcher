@@ -5,7 +5,8 @@
 **Goal:** List only scripts that stay inside the configured directories, make the directories configurable and annotate at least 10 daily scripts.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** 12eef5aaa88b9a2edb5d34688c25871370ae0aaa
+**Status:** in progress
 **Total Tasks:** 4
 
 ## Read first
@@ -94,3 +95,10 @@
 **Refactor:** none
 
 Note: pick scripts the maintainer launches by hand. Skip helpers that a key binding or a service calls (for example `espanso-hotplug` and the `niri-*` helpers). List the chosen scripts in the final report. Do not change any line outside the header comments.
+
+## Implementation status
+
+- Tasks 1 through 3 are complete. All 27 tests, formatting, and Clippy checks pass.
+- In an isolated Wayland session, Enter ran the annotated Noctalia plugin linker with temporary data. The catalog omitted an escaping symlink and refused an indexed symlink retargeted outside the roots.
+- Hyperfine recorded a cold-process median of 110.8 ms before and 98.4 ms after. Each binary ran 20 times against the same catalog on headless Wayland with Cairo.
+- Task 4 remains open. Six eligible scripts have headers in the dotfiles worktree. The remaining candidates require arguments, elevated privileges, or serve a key binding or service.
