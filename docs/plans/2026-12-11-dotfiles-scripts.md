@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 12eef5aaa88b9a2edb5d34688c25871370ae0aaa
-**Status:** in progress
+**Status:** in review
 **Total Tasks:** 4
 
 ## Read first
@@ -102,3 +102,14 @@ Note: pick scripts the maintainer launches by hand. Skip helpers that a key bind
 - In an isolated Wayland session, Enter ran the annotated Noctalia plugin linker with temporary data. The catalog omitted an escaping symlink and refused an indexed symlink retargeted outside the roots.
 - Hyperfine recorded a cold-process median of 110.8 ms before and 98.4 ms after. Each binary ran 20 times against the same catalog on headless Wayland with Cairo.
 - Task 4 remains open. Six eligible scripts have headers in the dotfiles worktree. The remaining candidates require arguments, elevated privileges, or serve a key binding or service.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 12eef5aaa88b9a2edb5d34688c25871370ae0aaa..47ec81f
+**Reviewer:** Antigravity independent review
+**Gates:** FAIL (Task 4), `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test script_dirs` (2 passed), `cargo test scripts` (13 passed), `check_test_tamper.py` (OK); `grep -rl '@launcher.title' ~/.dotfiles/bin ~/.dotfiles/configs/launcher | wc -l` returned `6` (expected `>= 10`)
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | High | Task 4 incomplete: only 6 of 10 required scripts in `~/.dotfiles/bin` carry `# @launcher.title` (`~/.dotfiles/configs/launcher` does not exist) | open |
