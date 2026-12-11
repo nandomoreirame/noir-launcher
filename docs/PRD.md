@@ -559,7 +559,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 
 | # | Question | Origin | Blocks | Owner |
 |---|----------|--------|--------|-------|
-| Q2 | Upgrade `gtk4` to 0.11 and `gtk4-layer-shell` to 0.9 now or after measuring? | Verified versions | F1 | Author |
+| Q2 | When should `gtk4` and `gtk4-layer-shell` be upgraded? Dependabot will propose updates. Measure cold-open time before merging each upgrade. | Verified versions | F1 | Author |
 | Q3 | Which terminal command runs `terminal` scripts, and where is it configured? | F4 | F4 | Author |
 | Q4 | Where does the small config file live and what does it hold (scripts directories, terminal)? | F4 | F4 | Author |
 | Q5 | The POC CSS uses a 3px border and 14px radius; DESIGN.md sets 2px and 8px from the theme. Which wins? | DESIGN.md draft | F1 | Author |
