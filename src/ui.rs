@@ -172,7 +172,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
     submenu_badge.set_visible(false);
 
     let entry = Entry::builder()
-        .placeholder_text("Search for anything...")
+        .placeholder_text("Search apps, scripts or type a calculation")
         .hexpand(true)
         .build();
     entry.add_css_class("search-input");
@@ -531,6 +531,9 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
         let row = ListBoxRow::new();
         row.set_child(Some(&row_box));
         row.add_css_class("result-row");
+        if matches!(item.kind, EntryKind::Calc { .. }) {
+            row.add_css_class("calc-row");
+        }
         list_box.append(&row);
     }
 
