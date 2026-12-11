@@ -73,7 +73,7 @@ components:
     rounded: "{rounded.lg}"
     padding: "{spacing.sm}"
   backdrop:
-    backgroundColor: "{colors.scrim}"
+    backgroundColor: "{colors.scrim}" # Paper reference
   badge:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.muted-foreground}"
@@ -135,7 +135,9 @@ Spacing uses the scale in the front matter (4, 8, 12, 16, 24). No value outside 
 
 ## Elevation & Depth
 
-Depth comes from solid luminance steps, never shadows: box `background`, badge `surface`, selected row `secondary`. A full-screen backdrop sits behind the box: `scrim` (#0B0B0C) at about 50% alpha with a light compositor blur (F8). This is the only use of alpha over the page. If blur looks wrong, the backdrop keeps the translucent scrim and drops the blur request. A 2px primary border marks the box as the one focused object.
+Solid surfaces establish depth. The box uses `background`, the badge uses `surface`, and the selected row uses `secondary`. The primary border marks the focused box.
+
+For F8, Umbriel dims the output below the `noir-launcher` layer with `dim_behind = 0.5`. It can blur content within the layer footprint. The opaque box hid that blur in the trial, so the active configuration uses dimming alone. The `scrim` token describes the Paper mockup.
 
 ## Shapes
 
@@ -164,5 +166,6 @@ No tokens defined. Duration and easing are intentionally omitted until a measure
 - Do keep the caret in the primary color.
 - Do highlight selected rows with `secondary` plus a primary title; do not rely on `accent` equal to `popover`.
 - Don't hardcode a color that is not in the palette.
-- Don't add shadows, gradients or a second accent hue. The scrim is a flat translucent color, not a gradient.
+- Keep the compositor dim uniform across the output.
+- Avoid shadows, gradients and extra accent hues.
 - Don't add icons, logos or animation that cost cold-open time.

@@ -138,7 +138,7 @@ Out of scope. The code is public, but no support is promised and nothing is test
 - **Feature:** F8
 - **Acceptance criteria:**
   - [ ] The backdrop covers the screen behind the box and never takes focus away from the input
-  - [ ] If the compositor does not blur, the backdrop falls back to a plain translucent color
+  - [ ] The backdrop uses compositor dimming alone when blur is disabled
   - [ ] Cold open with the backdrop is measured and recorded against cold open without it
 
 **US-007**: As the author, I want frequently used entries to rank higher so that the first match is usually the right one.
@@ -354,7 +354,7 @@ Break ties between equal matches using how often each entry was launched.
 
 - Time decay and sync: complexity without a proven need.
 
-### F8: Backdrop with light blur
+### F8: Compositor backdrop
 
 - **Priority:** P1
 - **Persona:** The author
@@ -363,16 +363,16 @@ Break ties between equal matches using how often each entry was launched.
 
 **Description**
 
-A full-screen layer-shell surface behind the box that dims the desktop and asks the compositor for a light blur. niri 26.04 supports blur for layer-shell surfaces through `ext-background-effect-v1`. GTK cannot blur what is behind a window, so the blur is a request to the compositor. Added at kickoff by the author; if the blur looks wrong in testing, it becomes plain transparency.
+An Umbriel layer rule matches the launcher's existing `noir-launcher` namespace. It dims the output below the launcher with `dim_behind = 0.5`. Umbriel can apply blur within the layer surface. The trial showed no visible blur behind the opaque box, so the active rule uses dim only.
 
 **Functional requirements**
 
 | # | Requirement |
 |---|-------------|
-| F8.1 | WHEN the launcher is shown THEN the system SHALL show a full-screen backdrop behind the box |
-| F8.2 | WHEN the compositor supports `ext-background-effect-v1` THEN the system SHALL request a light blur for the backdrop |
-| F8.3 | WHEN blur is unavailable or disabled THEN the system SHALL use a plain translucent color |
-| F8.4 | WHEN the user clicks the backdrop THEN the system SHALL close the launcher |
+| F8.1 | WHEN the launcher maps THEN Umbriel SHALL dim the output beneath the matching layer |
+| F8.2 | WHEN the layer rule enables blur THEN Umbriel SHALL apply blur to the eligible area of the launcher layer |
+| F8.3 | WHEN the layer rule omits blur THEN Umbriel SHALL apply dimming alone and clear it when the layer unmaps |
+| F8.4 | WHEN the launcher loses focus, for example after a click on another window, THEN the launcher SHALL hide |
 
 **Acceptance criteria**
 
@@ -551,7 +551,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 | F3 | Calculations done outside the launcher | None, over the 14-day trial |
 | F4 | Annotated daily scripts | At least 10 |
 | F6 | Shortcut-to-visible time, resident window | Under 50 ms, measured at 32.1 ms with the D-Bus shortcut |
-| F8 | Added time vs. no backdrop | Under 10 ms, baseline pending |
+| F8 | Added time vs. no backdrop | Under 10 ms. Resident D-Bus first frame measured at 26.4 ms without the rule and 25.9 ms with dim only |
 
 ---
 
@@ -563,7 +563,6 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 | Q2 | Upgrade `gtk4` to 0.11 and `gtk4-layer-shell` to 0.9 now or after measuring? | Verified versions | F1 | Author |
 | Q3 | Which terminal command runs `terminal` scripts, and where is it configured? | F4 | F4 | Author |
 | Q4 | Where does the small config file live and what does it hold (scripts directories, terminal)? | F4 | F4 | Author |
-| Q6 | Which blur strength and scrim opacity look right for the F8 backdrop? | F8 | F8 | Author |
 | Q5 | The POC CSS uses a 3px border and 14px radius; DESIGN.md sets 2px and 8px from the theme. Which wins? | DESIGN.md draft | F1 | Author |
 
 ### Resolved in grilling
@@ -571,6 +570,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 | # | Decision | Origin | Resolution | Rationale |
 |---|----------|--------|------------|-----------|
 | 1 | Grilling | Compact depth | Skipped | Single user, one-day POC already built |
+| Q6 | F8 backdrop | Umbriel layer trial | Dim only at `dim_behind = 0.5` | Radius 3 and `blur_ignore_alpha = 0.5` produced no visible blur behind the opaque box |
 
 ---
 
