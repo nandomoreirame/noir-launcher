@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** a1cc60af651686ac08d0361fe556fb48adca4347
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 3
 
 ## Read first
@@ -89,3 +89,14 @@ Note: the script measures the app side only. Blur runs in the compositor, so the
 **Touches:** `docs/PRD.md`, `docs/DESIGN.md`
 **Done when:** `grep -n 'dim_behind' docs/PRD.md docs/DESIGN.md` prints at least two lines
 **Refactor:** none
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** a1cc60af651686ac08d0361fe556fb48adca4347..2d0ed89
+**Reviewer:** Antigravity independent review
+**Gates:** PASS, `grep -n -A5 'noir-launcher' ~/.dotfiles/configs/umbriel/base.toml` (dim_behind = 0.5), `grep -c 'F8' docs/MVP-SCOPE.md` (5), `grep -n 'dim_behind' docs/PRD.md docs/DESIGN.md` (3 lines), `check_test_tamper.py` (OK)
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| - | - | None | - |
