@@ -57,8 +57,12 @@ list.results-list {
 list.results-list row.result-row {
   background: transparent;
   border-radius: 8px;
-  padding: 8px 10px;
-  margin: 2px 0;
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+list.results-list row.result-row + row.result-row {
+  margin-top: 2px;
 }
 
 list.results-list row.result-row:selected {
@@ -82,12 +86,8 @@ list.results-list row.result-row:selected .row-title {
   font-size: 12px;
 }
 
-.row-badge {
+.row-category {
   color: #A1A1AA;
-  background-color: #121214;
-  border: 1px solid #222226;
-  border-radius: 6px;
-  padding: 2px 8px;
   font-family: "Inter", sans-serif;
-  font-size: 11px;
+  font-size: 12px;
 }

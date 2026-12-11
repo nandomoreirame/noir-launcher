@@ -456,35 +456,47 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
     }
 
     for item in items {
-        let row_box = GtkBox::new(Orientation::Horizontal, 8);
-        let text_col = GtkBox::new(Orientation::Vertical, 2);
-        text_col.set_hexpand(true);
+        let row_box = GtkBox::new(Orientation::Horizontal, 12);
+        let icon_slot = GtkBox::new(Orientation::Horizontal, 0);
+        icon_slot.set_size_request(32, 32);
+        icon_slot.set_valign(gtk4::Align::Center);
+        let text_line = GtkBox::new(Orientation::Horizontal, 8);
+        text_line.set_hexpand(true);
 
         let title = Label::new(Some(&item.title));
         title.set_xalign(0.0);
+        title.set_valign(gtk4::Align::Baseline);
+        title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         title.add_css_class("row-title");
-        text_col.append(&title);
+        text_line.append(&title);
 
         if !item.subtitle.is_empty() {
             let sub = Label::new(Some(&item.subtitle));
             sub.set_xalign(0.0);
+            sub.set_valign(gtk4::Align::Baseline);
             sub.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             sub.add_css_class("row-subtitle");
-            text_col.append(&sub);
+            text_line.append(&sub);
         }
 
-        let badge_text = match &item.kind {
-            EntryKind::Calc { .. } => "Calc",
-            EntryKind::App { .. } => "App",
-            EntryKind::Script { category, .. } => category.as_str(),
+        let category_text = match &item.kind {
+            EntryKind::Calc { .. } => "Calculator",
+            EntryKind::App { .. } => "Application",
+            EntryKind::Script { category, .. } => ["Install", "Webapps", "System"]
+                .into_iter()
+                .find(|known| known.eq_ignore_ascii_case(category))
+                .unwrap_or("Script"),
             EntryKind::Submenu { .. } => "Menu",
         };
-        let badge = Label::new(Some(badge_text));
-        badge.add_css_class("row-badge");
-        badge.set_valign(gtk4::Align::Center);
+        let category = Label::new(Some(category_text));
+        category.set_width_request(88);
+        category.set_xalign(1.0);
+        category.set_valign(gtk4::Align::Center);
+        category.add_css_class("row-category");
 
-        row_box.append(&text_col);
-        row_box.append(&badge);
+        row_box.append(&icon_slot);
+        row_box.append(&text_line);
+        row_box.append(&category);
 
         let row = ListBoxRow::new();
         row.set_child(Some(&row_box));
