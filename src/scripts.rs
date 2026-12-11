@@ -60,7 +60,7 @@ pub fn parse_script_metadata(path: &Path, content: &str) -> Option<ScriptEntry> 
         category,
         keywords,
         terminal,
-        path: path.to_string_lossy().to_string(),
+        path: path.to_str()?.to_owned(),
     })
 }
 
@@ -100,15 +100,41 @@ fn configured_script_dirs() -> Vec<PathBuf> {
 ///
 /// `NOIR_LAUNCHER_SCRIPT_DIRS` replaces the default dotfiles directories when set.
 pub fn load_scripts() -> Vec<ScriptEntry> {
+    scan_scripts(&configured_script_dirs())
+}
+
+fn scan_scripts(dirs: &[PathBuf]) -> Vec<ScriptEntry> {
+    let roots = canonical_roots(dirs);
     let mut scripts = Vec::new();
-    for dir in configured_script_dirs() {
-        scan_dir(&dir, 2, &mut scripts);
+    for dir in dirs {
+        scan_dir(&roots, dir, 2, &mut scripts);
     }
     scripts.sort_by_cached_key(|a| a.title.to_lowercase());
     scripts
 }
 
-fn scan_dir(dir: &Path, depth: u8, out: &mut Vec<ScriptEntry>) {
+fn canonical_roots(dirs: &[PathBuf]) -> Vec<PathBuf> {
+    dirs.iter()
+        .filter_map(|dir| dir.canonicalize().ok())
+        .filter(|dir| dir.is_dir())
+        .collect()
+}
+
+fn is_inside(roots: &[PathBuf], canonical_path: &Path) -> bool {
+    roots.iter().any(|root| canonical_path.starts_with(root))
+}
+
+/// Revalidate the indexed path and return the resolved target for execution.
+pub fn validated_script_path(path: &Path) -> Option<PathBuf> {
+    resolve_script_path(&canonical_roots(&configured_script_dirs()), path)
+}
+
+fn resolve_script_path(roots: &[PathBuf], path: &Path) -> Option<PathBuf> {
+    let resolved = path.canonicalize().ok()?;
+    (is_inside(roots, &resolved) && resolved.is_file()).then_some(resolved)
+}
+
+fn scan_dir(roots: &[PathBuf], dir: &Path, depth: u8, out: &mut Vec<ScriptEntry>) {
     if depth == 0 {
         return;
     }
@@ -117,11 +143,22 @@ fn scan_dir(dir: &Path, depth: u8, out: &mut Vec<ScriptEntry>) {
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.is_dir() {
-            scan_dir(&path, depth - 1, out);
+        let Ok(resolved) = path.canonicalize() else {
+            continue;
+        };
+        if !is_inside(roots, &resolved) {
             continue;
         }
-        if let Ok(content) = fs::read_to_string(&path) {
+        let Ok(metadata) = resolved.metadata() else {
+            continue;
+        };
+        if metadata.is_dir() {
+            scan_dir(roots, &path, depth - 1, out);
+        } else if metadata.is_file() {
+            let Ok(content) = fs::read_to_string(&resolved) else {
+                continue;
+            };
+            // Keep the indexed alias so execution can detect if it was retargeted.
             if let Some(script) = parse_script_metadata(&path, &content) {
                 out.push(script);
             }
@@ -132,6 +169,89 @@ fn scan_dir(dir: &Path, depth: u8, out: &mut Vec<ScriptEntry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::symlink;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const SCRIPT: &str = "#!/bin/sh\n# @launcher.title Test Script\nexit 0\n";
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+            let path = env::temp_dir().join(format!("noir-scripts-{}-{id}", std::process::id()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn indexes_scripts_under_a_symlinked_root() {
+        let temp = TempDir::new();
+        let root = temp.0.join("scripts");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("inside"), SCRIPT).unwrap();
+        let alias = temp.0.join("configured");
+        symlink(&root, &alias).unwrap();
+
+        let scripts = scan_scripts(std::slice::from_ref(&alias));
+        assert_eq!(scripts.len(), 1);
+        assert_eq!(scripts[0].path, alias.join("inside").to_str().unwrap());
+    }
+
+    #[test]
+    fn skips_file_and_directory_symlinks_outside_the_roots() {
+        let temp = TempDir::new();
+        let root = temp.0.join("scripts");
+        let outside = temp.0.join("scripts-other");
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(root.join("inside"), SCRIPT).unwrap();
+        fs::write(outside.join("outside"), SCRIPT).unwrap();
+        symlink(outside.join("outside"), root.join("escaped-file")).unwrap();
+        symlink(&outside, root.join("escaped-dir")).unwrap();
+
+        let scripts = scan_scripts(std::slice::from_ref(&root));
+        assert_eq!(scripts.len(), 1);
+        assert_eq!(scripts[0].path, root.join("inside").to_str().unwrap());
+    }
+
+    #[test]
+    fn rejects_an_indexed_script_retargeted_outside_the_roots() {
+        let temp = TempDir::new();
+        let root = temp.0.join("scripts");
+        fs::create_dir(&root).unwrap();
+        let inside = root.join("inside");
+        let outside = temp.0.join("outside");
+        let alias = root.join("alias");
+        fs::write(&inside, SCRIPT).unwrap();
+        fs::write(&outside, SCRIPT).unwrap();
+        symlink(&inside, &alias).unwrap();
+
+        let dirs = [root];
+        let scripts = scan_scripts(&dirs);
+        let indexed = scripts
+            .iter()
+            .find(|script| Path::new(&script.path) == alias)
+            .unwrap();
+        let indexed_path = Path::new(&indexed.path);
+        let roots = canonical_roots(&dirs);
+        assert_eq!(
+            resolve_script_path(&roots, indexed_path).unwrap(),
+            inside.canonicalize().unwrap()
+        );
+
+        fs::remove_file(&alias).unwrap();
+        symlink(&outside, &alias).unwrap();
+        assert!(resolve_script_path(&roots, indexed_path).is_none());
+    }
 
     #[test]
     fn script_dirs_defaults_to_dotfiles() {

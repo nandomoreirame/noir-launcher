@@ -1,7 +1,9 @@
 use std::env;
 use std::io::{self, Write};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::scripts::validated_script_path;
 use crate::search::{EntryKind, SearchItem};
 
 /// Executes the selected launcher item.
@@ -21,8 +23,13 @@ pub fn execute_item(item: &SearchItem) -> bool {
             true
         }
         EntryKind::Script { path, terminal, .. } => {
-            let quoted = shell_quote(path);
-            spawn_command(&quoted, *terminal);
+            let resolved = validated_script_path(Path::new(path));
+            if let Some(target) = resolved.as_deref().and_then(Path::to_str) {
+                let quoted = shell_quote(target);
+                spawn_command(&quoted, *terminal);
+            } else {
+                eprintln!("noir-launcher: refused to run invalid script path {path:?}");
+            }
             true
         }
         EntryKind::Submenu { .. } => false,
