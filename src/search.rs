@@ -86,7 +86,7 @@ pub fn rank_items(query: &str, items: &[SearchItem], limit: usize) -> Vec<Search
     if let Some(calc_result) = calc::evaluate(trimmed) {
         results.push(SearchItem {
             title: format!("= {calc_result}"),
-            subtitle: format!("Calcular {trimmed} (Enter copia)"),
+            subtitle: format!("Calculate {trimmed} (Enter copies)"),
             keywords: vec![],
             kind: EntryKind::Calc {
                 expression: trimmed.to_string(),

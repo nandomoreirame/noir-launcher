@@ -13,7 +13,7 @@ use gtk4::{
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
-use crate::desktop::load_desktop_apps;
+use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::exec::execute_item;
 use crate::scripts::load_scripts;
 use crate::search::{filter_by_category, rank_items, EntryKind, SearchItem};
@@ -60,20 +60,29 @@ fn build_catalog() -> Vec<SearchItem> {
         });
     }
 
-    for app in load_desktop_apps() {
-        items.push(SearchItem {
+    items.extend(load_desktop_apps().into_iter().map(SearchItem::from));
+    items
+}
+
+impl From<DesktopApp> for SearchItem {
+    fn from(mut app: DesktopApp) -> Self {
+        let subtitle = if app.comment.is_empty() {
+            app.generic_name.clone().unwrap_or_default()
+        } else {
+            app.comment
+        };
+        app.keywords.extend(app.generic_name);
+        Self {
             title: app.name,
-            subtitle: app.comment,
-            keywords: vec![],
+            subtitle,
+            keywords: app.keywords,
             kind: EntryKind::App {
                 exec: app.exec,
                 terminal: app.terminal,
                 icon: app.icon,
             },
-        });
+        }
     }
-
-    items
 }
 
 /// Runs the primary GTK application and forwards subsequent invocations to it.
@@ -443,5 +452,26 @@ fn load_css() {
             &provider,
             gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::desktop::parse_desktop_entry;
+
+    #[test]
+    fn desktop_app_metadata_is_searchable() {
+        let app = parse_desktop_entry(
+            "[Desktop Entry]\nType=Application\nName=Example\nGenericName=Web Browser\nComment=Open pages\nExec=example\nKeywords=internet;www;\n",
+        ).unwrap();
+        let item = SearchItem::from(app);
+
+        for query in ["INTERNET", "browser", "exam"] {
+            assert_eq!(
+                rank_items(query, std::slice::from_ref(&item), 1).as_slice(),
+                std::slice::from_ref(&item)
+            );
+        }
     }
 }

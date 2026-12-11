@@ -4,10 +4,14 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use gtk4::glib::KeyFile;
+
 /// Parsed XDG `.desktop` application entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesktopApp {
     pub name: String,
+    pub generic_name: Option<String>,
+    pub keywords: Vec<String>,
     pub comment: String,
     pub exec: String,
     pub icon: Option<String>,
@@ -19,6 +23,8 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
     let mut in_main_section = false;
     let mut entry_type = None;
     let mut name = None;
+    let mut generic_name = None;
+    let mut keywords = Vec::new();
     let mut comment = String::new();
     let mut exec = None;
     let mut icon = None;
@@ -51,7 +57,9 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
         match key {
             "Type" => entry_type = Some(val.to_string()),
             "Name" => name = Some(val.to_string()),
-            "Comment" | "GenericName" if comment.is_empty() => comment = val.to_string(),
+            "GenericName" if !val.is_empty() => generic_name = Some(val.to_string()),
+            "Keywords" if !val.contains('\0') => keywords = parse_keywords(val),
+            "Comment" if comment.is_empty() => comment = val.to_string(),
             "Exec" => exec = Some(clean_exec(val)),
             "Icon" if !val.is_empty() => icon = Some(val.to_string()),
             "Terminal" => terminal = val.eq_ignore_ascii_case("true"),
@@ -70,11 +78,29 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
 
     Some(DesktopApp {
         name,
+        generic_name,
+        keywords,
         comment,
         exec,
         icon,
         terminal,
     })
+}
+
+fn parse_keywords(value: &str) -> Vec<String> {
+    let key_file = KeyFile::new();
+    key_file.set_value("Desktop Entry", "Keywords", value);
+    key_file
+        .string_list("Desktop Entry", "Keywords")
+        .map(|keywords| {
+            keywords
+                .iter()
+                .map(|keyword| keyword.trim())
+                .filter(|keyword| !keyword.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Removes XDG desktop entry field codes (`%u`, `%U`, `%f`, `%F`, etc.) from an `Exec` line.
@@ -260,9 +286,22 @@ Exec=ghostty
         let app = parse_desktop_entry(sample).expect("should parse valid desktop entry");
         assert_eq!(app.name, "Ghostty");
         assert_eq!(app.comment, "Fast terminal emulator");
+        assert_eq!(app.generic_name, None);
+        assert!(app.keywords.is_empty());
         assert_eq!(app.exec, "ghostty --gtk-single-instance=true");
         assert_eq!(app.icon.as_deref(), Some("com.mitchellh.ghostty"));
         assert!(!app.terminal);
+    }
+
+    #[test]
+    fn parses_generic_name_and_keywords() {
+        let app = parse_desktop_entry(
+            "[Desktop Entry]\nType=Application\nName=Example\nGenericName=Web Browser\nComment=Browse the web\nExec=example\nKeywords=internet;www;web\\;app;\n",
+        ).unwrap();
+
+        assert_eq!(app.comment, "Browse the web");
+        assert_eq!(app.generic_name.as_deref(), Some("Web Browser"));
+        assert_eq!(app.keywords, ["internet", "www", "web;app"]);
     }
 
     #[test]
