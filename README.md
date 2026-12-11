@@ -104,6 +104,7 @@ cargo test
 - **Clipboard:** Enter on a calculator result sends that value to `wl-copy` on the local Wayland clipboard.
 - **Commands:** the launcher uses `setsid -f` to start apps and scripts as your user. It runs a `.desktop` file's `Exec` line through `sh -c` after removing field codes. Entries that request a terminal run through `TERMINAL`, which defaults to `ghostty`.
 - **Scripts:** the launcher resolves script paths and configured directories during indexing and again before launch. It checks that the resolved script is inside a configured directory. Use directories and scripts you trust. Launched scripts have the same permissions as your user.
+- **Usage data:** local launch counts record app commands and script paths in `$XDG_STATE_HOME/noir-launcher/usage.tsv`. The fallback is `~/.local/state/noir-launcher/usage.tsv`. The launcher uses this file to break search ties.
 - **Reporting:** see [SECURITY.md](SECURITY.md).
 
 ## Contributing

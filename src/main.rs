@@ -4,7 +4,6 @@ mod exec;
 mod scripts;
 mod search;
 mod ui;
-#[cfg(test)]
 mod usage;
 mod visibility;
 

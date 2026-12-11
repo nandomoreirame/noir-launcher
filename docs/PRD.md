@@ -429,10 +429,10 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| entry id | string | yes | `.desktop` file name or script path |
+| entry id | string | yes | `app:` followed by the Exec command, or `script:` followed by the script path |
 | count | integer | yes | Launches since the file was created |
 
-**Access rules:** local file under the XDG state directory, read at startup and written on launch.
+**Access rules:** the launcher reads `noir-launcher/usage.tsv` under the XDG state directory at startup. It stores updates locally when it starts a launch process.
 
 ---
 

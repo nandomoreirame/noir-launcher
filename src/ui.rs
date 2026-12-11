@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::env;
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -14,9 +15,10 @@ use gtk4::{
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::desktop::{load_desktop_apps, DesktopApp};
-use crate::exec::execute_item;
+use crate::exec::{execute_item, Execution};
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
+use crate::usage::{state_file, usage_key, UsageStore};
 
 use crate::visibility::Visibility;
 
@@ -129,6 +131,18 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
 
 fn build_window(app: &Application, log: bool) -> ApplicationWindow {
     let catalog = Rc::new(RefCell::new(build_catalog()));
+    let state_home = env::var_os("XDG_STATE_HOME");
+    let home = env::var_os("HOME");
+    let usage_path = state_file(
+        state_home.as_deref().map(Path::new),
+        home.as_deref().map(Path::new),
+    );
+    let usage = Rc::new(RefCell::new(
+        usage_path
+            .as_deref()
+            .and_then(|path| UsageStore::load(path).ok())
+            .unwrap_or_default(),
+    ));
     let active_submenu: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
 
@@ -252,8 +266,16 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
             }
 
             if let Some(window) = window.upgrade() {
-                if execute_item(&item) {
+                let execution = execute_item(&item);
+                if execution != Execution::KeepOpen {
                     window.hide();
+                }
+                if execution == Execution::Launched {
+                    if let (Some(path), Some(key)) = (&usage_path, usage_key(&item)) {
+                        if let Err(error) = usage.borrow_mut().persist_launch(path, &key) {
+                            eprintln!("noir-launcher: could not save usage: {error}");
+                        }
+                    }
                 }
             }
         })
