@@ -5,6 +5,8 @@ pub enum Mode {
     Normal,
     /// Start the resident process with the window hidden.
     Background,
+    /// Show the window with the emoji picker query started.
+    Emoji,
     Help,
     Version,
 }
@@ -12,12 +14,13 @@ pub enum Mode {
 #[derive(Debug, PartialEq, Eq)]
 pub struct UsageError(pub String);
 
-pub const USAGE: &str = "Usage: noir-launcher [--background] [--help] [--version]
+pub const USAGE: &str = "Usage: noir-launcher [--background] [--emoji] [--help] [--version]
 
 A small Wayland launcher. Run it to show or hide the window.
 
 Options:
   --background  start the resident process with the window hidden
+  --emoji       show the window with the emoji picker query started
   -h, --help    print this help and exit
   --version     print the version and exit";
 
@@ -31,11 +34,13 @@ where
     I: IntoIterator<Item = String>,
 {
     let mut background = false;
+    let mut emoji = false;
     let mut help = false;
     let mut version = false;
     for arg in args {
         match arg.as_str() {
             "--background" => background = true,
+            "--emoji" => emoji = true,
             "-h" | "--help" => help = true,
             "--version" => version = true,
             other => return Err(UsageError(format!("unknown option: {other}"))),
@@ -47,6 +52,8 @@ where
         Mode::Version
     } else if background {
         Mode::Background
+    } else if emoji {
+        Mode::Emoji
     } else {
         Mode::Normal
     })
@@ -80,6 +87,20 @@ mod tests {
     #[test]
     fn help_wins_over_other_flags() {
         assert_eq!(parse(&["--background", "--help"]), Ok(Mode::Help));
+    }
+
+    #[test]
+    fn emoji_flag_selects_the_emoji_mode() {
+        assert_eq!(parse(&["--emoji"]), Ok(Mode::Emoji));
+        assert!(super::USAGE.contains("--emoji"));
+    }
+
+    #[test]
+    fn emoji_loses_to_help_version_and_background() {
+        assert_eq!(parse(&["--emoji", "--help"]), Ok(Mode::Help));
+        assert_eq!(parse(&["--emoji", "--version"]), Ok(Mode::Version));
+        assert_eq!(parse(&["--emoji", "--background"]), Ok(Mode::Background));
+        assert_eq!(parse(&["--background", "--emoji"]), Ok(Mode::Background));
     }
 
     #[test]

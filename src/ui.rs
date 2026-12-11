@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::env;
+use std::ffi::OsString;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Instant;
@@ -89,8 +90,40 @@ impl From<DesktopApp> for SearchItem {
     }
 }
 
+/// What a command-line invocation asks the resident window to do.
+struct CommandRequest {
+    background: bool,
+    initial_query: Option<String>,
+}
+
+/// Inspects forwarded command-line arguments in one place so `--background`
+/// keeps its fast path and `--emoji` opens the picker instead of toggling.
+fn inspect_command_line(arguments: &[OsString], environ: &[OsString]) -> CommandRequest {
+    let flags: Vec<String> = arguments
+        .iter()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let background = flags.iter().any(|flag| flag == "--background");
+    let emoji = flags.iter().any(|flag| flag == "--emoji");
+    let query = environ
+        .iter()
+        .filter_map(|entry| {
+            entry
+                .to_string_lossy()
+                .strip_prefix("NOIR_LAUNCHER_QUERY=")
+                .map(str::to_owned)
+        })
+        .next()
+        .or_else(|| env::var("NOIR_LAUNCHER_QUERY").ok());
+    CommandRequest {
+        background,
+        initial_query: emoji.then(|| query.unwrap_or_else(|| ":".to_string())),
+    }
+}
+
 /// Runs the primary GTK application and forwards subsequent invocations to it.
-pub fn run(start_time: Instant, background: bool) -> glib::ExitCode {
+pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     let bench = env::var("NOIR_LAUNCHER_BENCH").as_deref() == Ok("1");
     let log = env::var("NOIR_LAUNCHER_LOG").as_deref() == Ok("1");
     let flags = if bench {
@@ -103,37 +136,53 @@ pub fn run(start_time: Instant, background: bool) -> glib::ExitCode {
         .flags(flags)
         .build();
 
+    let entry_slot: Rc<RefCell<Option<Entry>>> = Rc::new(RefCell::new(None));
+    let pending_query: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+
     // Only the primary instance emits `startup`; it stays alive while the window is hidden.
     app.connect_startup(|app| std::mem::forget(app.hold()));
     // A `--background` run builds the window hidden when none exists and otherwise does
-    // nothing, so it never toggles a running instance. Any other run toggles the window.
-    app.connect_command_line(move |app, command_line| {
-        let background = command_line
-            .arguments()
-            .iter()
-            .skip(1)
-            .any(|argument| argument == "--background");
-        if !background {
-            app.activate();
-        } else if app.windows().is_empty() {
-            load_css();
-            build_window(app, log);
+    // nothing, so it never toggles a running instance. Any other run toggles the window,
+    // except `--emoji`, which always shows the window with the picker query started.
+    app.connect_command_line({
+        let entry_slot = Rc::clone(&entry_slot);
+        let pending_query = Rc::clone(&pending_query);
+        move |app, command_line| {
+            let request = inspect_command_line(&command_line.arguments(), &command_line.environ());
+            if !request.background {
+                if request.initial_query.is_some() {
+                    *pending_query.borrow_mut() = request.initial_query;
+                }
+                app.activate();
+            } else if app.windows().is_empty() {
+                load_css();
+                build_window(app, log, &entry_slot);
+            }
+            0
         }
-        0
     });
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
             load_css();
-            build_window(app, log).upcast()
+            build_window(app, log, &entry_slot).upcast()
         });
-        let visibility = if window.is_visible() {
-            Visibility::Shown
+        if let Some(query) = pending_query.borrow_mut().take() {
+            window.present();
+            if let Some(entry) = entry_slot.borrow().as_ref() {
+                entry.set_text(&query);
+                entry.set_position(-1);
+                entry.grab_focus();
+            }
         } else {
-            Visibility::Hidden
-        };
-        match visibility.toggled() {
-            Visibility::Shown => window.present(),
-            Visibility::Hidden => window.hide(),
+            let visibility = if window.is_visible() {
+                Visibility::Shown
+            } else {
+                Visibility::Hidden
+            };
+            match visibility.toggled() {
+                Visibility::Shown => window.present(),
+                Visibility::Hidden => window.hide(),
+            }
         }
 
         if bench {
@@ -146,14 +195,14 @@ pub fn run(start_time: Instant, background: bool) -> glib::ExitCode {
         }
     });
 
-    if background {
-        app.run_with_args(&["noir-launcher", "--background"])
-    } else {
-        app.run_with_args(&["noir-launcher"])
-    }
+    app.run_with_args(initial_args)
 }
 
-fn build_window(app: &Application, log: bool) -> ApplicationWindow {
+fn build_window(
+    app: &Application,
+    log: bool,
+    entry_slot: &Rc<RefCell<Option<Entry>>>,
+) -> ApplicationWindow {
     let catalog = Rc::new(RefCell::new(build_catalog()));
     let state_home = env::var_os("XDG_STATE_HOME");
     let home = env::var_os("HOME");
@@ -198,6 +247,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
         .hexpand(true)
         .build();
     entry.add_css_class("search-input");
+    *entry_slot.borrow_mut() = Some(entry.clone());
 
     input_row.append(&submenu_badge);
     input_row.append(&entry);
@@ -596,6 +646,43 @@ fn load_css() {
 mod tests {
     use super::*;
     use crate::desktop::parse_desktop_entry;
+
+    fn command_line(program: &str, flags: &[&str], environ: &[&str]) -> CommandRequest {
+        let mut arguments = vec![OsString::from(program)];
+        arguments.extend(flags.iter().map(OsString::from));
+        let environ = environ.iter().map(OsString::from).collect::<Vec<_>>();
+        inspect_command_line(&arguments, &environ)
+    }
+
+    #[test]
+    fn plain_toggle_carries_no_initial_query() {
+        let request = command_line("noir-launcher", &[], &[]);
+        assert!(!request.background);
+        assert_eq!(request.initial_query, None);
+    }
+
+    #[test]
+    fn emoji_request_defaults_to_the_colon_query() {
+        let request = command_line("noir-launcher", &["--emoji"], &[]);
+        assert!(!request.background);
+        assert_eq!(request.initial_query.as_deref(), Some(":"));
+    }
+
+    #[test]
+    fn launcher_query_from_the_environment_wins_over_the_colon_default() {
+        let request = command_line(
+            "noir-launcher",
+            &["--emoji"],
+            &["NOIR_LAUNCHER_QUERY=:smile", "OTHER=1"],
+        );
+        assert_eq!(request.initial_query.as_deref(), Some(":smile"));
+    }
+
+    #[test]
+    fn background_request_never_toggles_the_window() {
+        let request = command_line("noir-launcher", &["--background"], &[]);
+        assert!(request.background);
+    }
 
     #[test]
     fn desktop_app_metadata_is_searchable() {
