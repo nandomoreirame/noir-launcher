@@ -1,8 +1,22 @@
 ---
 project: noir-launcher
 generated_at: 2026-12-11
-current_sprint: 1
-completed_features: []
+current_sprint: 6
+completed_features:
+  - cold-open-baseline
+  - centered-input
+  - desktop-app-search
+  - daemon-mode
+  - inline-calculator
+  - dotfiles-scripts
+  - backdrop-blur
+  - category-submenus
+  - design-refinement
+  - public-release
+  - usage-ranking
+  - global-install
+reference_specs:
+  - 00-discovery
 total_sprints: 6
 source_docs:
   - docs/BRIEF.md
@@ -19,93 +33,60 @@ source_docs:
 The author needs a fast launcher for apps, quick math and dotfiles scripts, but Vicinae carries an extension ecosystem and a daemon that go unused. noir-launcher is one small Rust binary (GTK4 and `gtk4-layer-shell`) that opens a centered input on niri, searches `.desktop` apps, evaluates math inline and runs scripts annotated with `# @launcher.*` headers. The MVP hypothesis: a small purpose-built binary replaces Vicinae for these three jobs, opening in under 50 ms. The POC already covers F1 to F4 in raw form, so the early sprints harden and measure instead of building from scratch.
 
 <!-- roadmap:progress:start -->
-## Progress and forecast
+## Progresso e prazo
 
-`/roadmap` updated this section on 11/12/2026. The command replaces content between the markers.
+Atualizado em 11/12/2026 por `/roadmap`. Não edite entre os marcadores: o próximo `/roadmap` reescreve este bloco.
 
-### Measured velocity
+### Velocidade medida
 
-| Window | Completed plans | Effort points | Points per calendar day | Commits | Days with commits | Lines of code |
+| Janela | Planos fechados | Pontos de esforço | Pontos por dia corrido | Commits | Dias com commit | Linhas de código |
 |---|---|---|---|---|---|---|
-| 7 days | 4 | 4 | 0.57 | 22 | 1 | 2145 |
-| 14 days | 4 | 4 | 0.29 | 22 | 1 | 2145 |
-| 28 days | 4 | 4 | 0.14 | 22 | 1 | 2145 |
-| Total | 4 | 4 | 4.00 | 22 | 1 | 2145 |
+| 7 dias | 12 | 12 | 1.71 | 81 | 1 | 3857 |
+| 14 dias | 12 | 12 | 0.86 | 81 | 1 | 3857 |
+| 28 dias | 12 | 12 | 0.43 | 81 | 1 | 3857 |
+| Total | 12 | 12 | 12.00 | 81 | 1 | 3857 |
 
-Estimated velocity is **0.29 effort points per calendar day** (range 0.14 to 4.00). The estimate uses plans with `Status: done` or `reviewed` and effort from the `Points` column.
+Velocidade realista: **0.86 pontos de esforço por dia corrido** (faixa de 0.43 a 12.00). Mede planos com `Status: done` ou `reviewed`; o esforço de cada um vem da coluna `Pontos`.
 
-### By feature
+### Por app
 
-| Feature | Progress | Completed (pts) | Remaining (pts) | Estimated delivery | Range |
+| App | Progresso | Pronto (pts) | Falta (pts) | Entrega estimada | Faixa |
 |---|---|---|---|---|---|
-| Cold | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 16/12/2026 | 12/12/2026 to 20/12/2026 |
-| Centered | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/12/2026 | 12/12/2026 to 29/12/2026 |
-| Desktop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 25/12/2026 | 12/12/2026 to 07/01/2027 |
-| Inline | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 02/01/2027 | 13/12/2026 to 24/01/2027 |
-| Dotfiles | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 07/01/2027 | 13/12/2026 to 02/02/2027 |
-| Backdrop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 11/01/2027 | 14/12/2026 to 11/02/2027 |
-| Category | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 15/01/2027 | 14/12/2026 to 19/02/2027 |
-| Daemon | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/12/2026 | 13/12/2026 to 15/01/2027 |
-| Design | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/01/2027 | 14/12/2026 to 28/02/2027 |
-| Public | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 24/01/2027 | 15/12/2026 to 09/03/2027 |
-| Usage | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/01/2027 | 15/12/2026 to 18/03/2027 |
-| **Total** | `░░░░░░░░░░░░░░░░░░░░` **0%** | 0 | 11 | **29/01/2027** | 15/12/2026 to 18/03/2027 |
+| Cold | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Centered | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Desktop | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Inline | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Dotfiles | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Backdrop | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Category | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Daemon | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Design | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Public | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Usage | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| Global | `████████████████████` 100% | 1 | 0 | concluído | concluído a concluído |
+| **Total** | `████████████████████` **100%** | 12 | 0 | **concluído** | concluído a concluído |
 
-### Reading the forecast
+### Como ler
 
-- Points measure effort. Divide the remaining points plus the buffer by velocity to estimate the number of days.
-- The delivery date for each feature follows its last row in the Feature Index `Order` column.
-- The range uses the highest measured velocity for the earliest date and the lowest for the latest date.
-- Completed effort combines `progress_baseline` with the entries in `completed_features`.
-- The `forecast_buffer` adds 25% of the remaining effort for reviews, fixes, and deployments.
-- [Velocity history](00-roadmap-velocity.md) records past measurements and forecasts.
-- Completed plans determine the velocity. Reassess the estimate after each plan, especially when the remaining work differs from the interface work in the sample.
+- Pontos medem esforço, não tempo. O prazo em dias vem da data: pontos restantes, mais a folga, divididos pela velocidade em pontos por dia.
+- A entrega de cada app é a data em que a última linha dele termina, seguindo a coluna `Order` do Feature Index.
+- A faixa vai do cenário otimista (maior velocidade medida) ao pessimista (menor).
+- O esforço pronto é a linha de base (`progress_baseline`) mais as linhas de `completed_features`.
+- As datas incluem folga de 25% sobre o esforço restante (`forecast_buffer` no front matter), para revisões, correções e deploys.
+- O histórico da velocidade e da previsão fica em [`00-roadmap-velocity.md`](00-roadmap-velocity.md).
+- A velocidade vem de planos já concluídos. Planos de banco, segurança e integração tendem a andar mais devagar que os de interface que dominam o histórico: reavalie a cada plano fechado.
 
-### Dependency graph
+### Grafo de dependências
 
-**Critical path (1 point)** `cold-open-baseline`
+**Caminho crítico:** nenhuma linha em aberto.
 
-**Ready to start** `cold-open-baseline`, `centered-input`, `desktop-app-search`, `daemon-mode`, `inline-calculator`, `dotfiles-scripts`, `backdrop-blur`, `category-submenus`, `design-refinement`, `public-release`, `usage-ranking`
+**Pode começar agora:** nenhuma linha em aberto.
 
-The Feature Index `Depends on` column supplies the graph. The graph shows remaining work.
+A coluna "Depends on" do Feature Index gera o diagrama. Linhas concluídas não aparecem.
 
 ```mermaid
 flowchart LR
-  subgraph Cold["Cold"]
-    cold_open_baseline["cold-open-baseline<br/>1 pts"]
-  end
-  subgraph Centered["Centered"]
-    centered_input["centered-input<br/>1 pts"]
-  end
-  subgraph Desktop["Desktop"]
-    desktop_app_search["desktop-app-search<br/>1 pts"]
-  end
-  subgraph Daemon["Daemon"]
-    daemon_mode["daemon-mode<br/>1 pts"]
-  end
-  subgraph Inline["Inline"]
-    inline_calculator["inline-calculator<br/>1 pts"]
-  end
-  subgraph Dotfiles["Dotfiles"]
-    dotfiles_scripts["dotfiles-scripts<br/>1 pts"]
-  end
-  subgraph Backdrop["Backdrop"]
-    backdrop_blur["backdrop-blur<br/>1 pts"]
-  end
-  subgraph Category["Category"]
-    category_submenus["category-submenus<br/>1 pts"]
-  end
-  subgraph Design["Design"]
-    design_refinement["design-refinement<br/>1 pts"]
-  end
-  subgraph Public["Public"]
-    public_release["public-release<br/>1 pts"]
-  end
-  subgraph Usage["Usage"]
-    usage_ranking["usage-ranking<br/>1 pts"]
-  end
   classDef critical stroke:#e5484d,stroke-width:3px
-  class cold_open_baseline critical
 ```
 
 <!-- roadmap:progress:end -->
@@ -138,6 +119,7 @@ Each feature below becomes a future `/dev plan <slug>` run. Rows are sorted by s
 | design-refinement |  | n/a | P1 | 5 | Final design pass against the Paper layout: left icons for apps and scripts, row anatomy, backdrop and tokens; ends with `/design document` | 9 |
 | public-release |  | n/a | P0 | 6 | README, LICENSE, security note, CI and Dependabot; from the Definition of Done | 10 |
 | usage-ranking |  | F7 | P2 | backlog | Break ties by launch count; only after the trial | 11 |
+| global-install |  | n/a | P1 | backlog | Install the binary in `~/.local/bin`, start it hidden at login and bind Super+D and Ctrl+Space; added after the six sprints | 12 |
 
 **F8 was added at kickoff** and is now documented in `PRD.md`, `MVP-SCOPE.md` and `DESIGN.md` (scrim token and backdrop component).
 
@@ -158,3 +140,4 @@ Each feature below becomes a future `/dev plan <slug>` run. Rows are sorted by s
 - 2026-12-11: Cold open measured at 261 ms (142 ms with `GSK_RENDERER=cairo`), H1 refuted. The author accepts an always-running process, so F6 moved from P1 (sprint 4) to P0 (sprint 2) and INV4 was rewritten.
 - 2026-12-11: Added `design-refinement` as Sprint 5, after the feature sprints and before the release. It applies the Paper layout (`docs/design/paper/`), including the icons on the left of apps and scripts, to the built launcher. `release-and-trial` moved to Sprint 6.
 - 2026-12-11: The Order column is now one global sequence (1 to 11) across sprints, so the number in an issue title is the execution order of the plan and sorts correctly by title.
+- 2026-12-11: `/roadmap sync` marked the 11 sprint features and `global-install` as done after their plan reviews, and added `global-install` as a `backlog` row because the global install was planned after the sprints. `dotfiles-scripts` closed with 6 of 10 annotated scripts, accepted by the maintainer in its review.
