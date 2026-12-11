@@ -222,7 +222,7 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
 
 ### Real use
 
-- [ ] 14 consecutive days without opening Vicinae for these three jobs
+- [ ] 14 consecutive days without opening Vicinae for these three jobs, recorded in the [trial log](TRIAL.md)
 
 ---
 
