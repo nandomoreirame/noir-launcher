@@ -30,6 +30,7 @@ fn main() -> gtk4::glib::ExitCode {
             println!("{}", cli::version_line());
             gtk4::glib::ExitCode::SUCCESS
         }
-        cli::Mode::Normal | cli::Mode::Background => ui::run(start_time),
+        cli::Mode::Normal => ui::run(start_time, false),
+        cli::Mode::Background => ui::run(start_time, true),
     }
 }

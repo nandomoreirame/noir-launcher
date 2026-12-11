@@ -90,19 +90,37 @@ impl From<DesktopApp> for SearchItem {
 }
 
 /// Runs the primary GTK application and forwards subsequent invocations to it.
-pub fn run(start_time: Instant) -> glib::ExitCode {
+pub fn run(start_time: Instant, background: bool) -> glib::ExitCode {
     let bench = env::var("NOIR_LAUNCHER_BENCH").as_deref() == Ok("1");
     let log = env::var("NOIR_LAUNCHER_LOG").as_deref() == Ok("1");
     let flags = if bench {
-        gio::ApplicationFlags::NON_UNIQUE
+        gio::ApplicationFlags::HANDLES_COMMAND_LINE | gio::ApplicationFlags::NON_UNIQUE
     } else {
-        gio::ApplicationFlags::empty()
+        gio::ApplicationFlags::HANDLES_COMMAND_LINE
     };
     let app = Application::builder()
         .application_id("dev.nandomoreira.noir-launcher")
         .flags(flags)
         .build();
 
+    // Only the primary instance emits `startup`; it stays alive while the window is hidden.
+    app.connect_startup(|app| std::mem::forget(app.hold()));
+    // A `--background` run builds the window hidden when none exists and otherwise does
+    // nothing, so it never toggles a running instance. Any other run toggles the window.
+    app.connect_command_line(move |app, command_line| {
+        let background = command_line
+            .arguments()
+            .iter()
+            .skip(1)
+            .any(|argument| argument == "--background");
+        if !background {
+            app.activate();
+        } else if app.windows().is_empty() {
+            load_css();
+            build_window(app, log);
+        }
+        0
+    });
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
             load_css();
@@ -128,7 +146,11 @@ pub fn run(start_time: Instant) -> glib::ExitCode {
         }
     });
 
-    app.run()
+    if background {
+        app.run_with_args(&["noir-launcher", "--background"])
+    } else {
+        app.run_with_args(&["noir-launcher"])
+    }
 }
 
 fn build_window(app: &Application, log: bool) -> ApplicationWindow {

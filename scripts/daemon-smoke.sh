@@ -83,5 +83,21 @@ hidden
 shown
 hidden
 shown'
+
+# Background start: the resident process stays hidden until a toggle.
+kill "$daemon" 2>/dev/null || :
+wait "$daemon" 2>/dev/null || :
+daemon=
+: >"$log"
+NOIR_LAUNCHER_LOG=1 ./target/release/noir-launcher --background 2>"$log" &
+daemon=$!
+sleep 1
+kill -0 "$daemon" 2>/dev/null || fail "background daemon exited"
+[ -z "$(grep -E '^(shown|hidden)$' "$log" || :)" ] || fail "background start showed the window"
+timeout 5 ./target/release/noir-launcher --background || fail "second background run did not exit"
+sleep 0.3
+[ -z "$(grep -E '^(shown|hidden)$' "$log" || :)" ] || fail "second background run toggled the window"
+timeout 5 sh scripts/toggle.sh || fail "toggle after a background start failed"
+wait_for_events 'shown'
 echo "daemon-smoke: PASS"
 SMOKE
