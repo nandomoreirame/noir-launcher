@@ -1,5 +1,7 @@
 # Plan: Resident daemon mode
 
+> **Issue:** #1
+
 **Goal:** Keep one noir-launcher process alive and toggle its window each time the shortcut runs the binary.
 **Origin:** /dev plan (2026-12-11)
 **Base:** 94ef53d

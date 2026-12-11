@@ -1,5 +1,7 @@
 # Plan: Cold open baseline and shortcut-to-visible measurement
 
+> **Issue:** #4
+
 **Goal:** Make the measurement repeatable, measure the resident window, decide on the cairo renderer and record the result.
 **Origin:** /dev plan (2026-12-11)
 **Base:** e3f8150
