@@ -11,6 +11,7 @@ pub struct ScriptEntry {
     pub category: String,
     pub keywords: Vec<String>,
     pub terminal: bool,
+    pub output: bool,
     pub path: String,
 }
 
@@ -21,6 +22,7 @@ pub fn parse_script_metadata(path: &Path, content: &str) -> Option<ScriptEntry> 
     let mut category = "Scripts".to_string();
     let mut keywords = Vec::new();
     let mut terminal = false;
+    let mut output = false;
 
     for line in content.lines().take(40) {
         let trimmed = line.trim();
@@ -50,6 +52,8 @@ pub fn parse_script_metadata(path: &Path, content: &str) -> Option<ScriptEntry> 
             keywords = parse_keywords(val.trim());
         } else if let Some(val) = meta.strip_prefix("terminal ") {
             terminal = val.trim().eq_ignore_ascii_case("true");
+        } else if let Some(val) = meta.strip_prefix("output ") {
+            output = val.trim().eq_ignore_ascii_case("true");
         }
     }
 
@@ -60,6 +64,7 @@ pub fn parse_script_metadata(path: &Path, content: &str) -> Option<ScriptEntry> 
         category,
         keywords,
         terminal,
+        output,
         path: path.to_str()?.to_owned(),
     })
 }
@@ -330,6 +335,26 @@ echo 'hello'
             let script = format!("# @launcher.title Example\n# @launcher.keywords {keywords}\n");
             let metadata = parse_script_metadata(Path::new("example"), &script).unwrap();
             assert_eq!(metadata.keywords, ["one", "two"]);
+        }
+    }
+
+    #[test]
+    fn parses_output_header_for_inline_scripts() {
+        let script = "#!/bin/sh\n# @launcher.title Translate\n# @launcher.output true\n";
+        let metadata = parse_script_metadata(Path::new("example"), script).unwrap();
+        assert!(metadata.output);
+    }
+
+    #[test]
+    fn defaults_output_to_false() {
+        for header in [
+            "",
+            "# @launcher.output false\n",
+            "# @launcher.output False\n",
+        ] {
+            let script = format!("# @launcher.title Example\n{header}");
+            let metadata = parse_script_metadata(Path::new("example"), &script).unwrap();
+            assert!(!metadata.output);
         }
     }
 

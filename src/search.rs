@@ -17,6 +17,10 @@ pub enum EntryKind {
         path: String,
         category: String,
         terminal: bool,
+        output: bool,
+    },
+    Copy {
+        text: String,
     },
     Emoji {
         glyph: String,
@@ -170,7 +174,10 @@ pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchIte
         .filter(|item| match &item.kind {
             EntryKind::App { .. } => category.eq_ignore_ascii_case("Apps"),
             EntryKind::Script { category: cat, .. } => cat.eq_ignore_ascii_case(category),
-            EntryKind::Calc { .. } | EntryKind::Emoji { .. } | EntryKind::Submenu { .. } => false,
+            EntryKind::Calc { .. }
+            | EntryKind::Copy { .. }
+            | EntryKind::Emoji { .. }
+            | EntryKind::Submenu { .. } => false,
         })
         .cloned()
         .collect()
@@ -253,6 +260,7 @@ mod tests {
                 path: "installer".into(),
                 category: "Install".into(),
                 terminal: false,
+                output: false,
             },
         };
         let items = [app("Browser"), installer.clone()];
@@ -279,6 +287,7 @@ mod tests {
                 path: "installer".into(),
                 category: "Install".into(),
                 terminal: false,
+                output: false,
             },
         });
 

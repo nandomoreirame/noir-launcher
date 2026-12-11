@@ -61,6 +61,7 @@ fn build_catalog() -> Vec<SearchItem> {
                 path: script.path,
                 category: script.category,
                 terminal: script.terminal,
+                output: script.output,
             },
         });
     }
@@ -589,6 +590,7 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
 
         let category_text = match &item.kind {
             EntryKind::Calc { .. } => "Calculator",
+            EntryKind::Copy { .. } => "Copy",
             EntryKind::Emoji { .. } => "Emoji",
             EntryKind::App { .. } => "Application",
             EntryKind::Script { category, .. } => ["Install", "Webapps", "System"]

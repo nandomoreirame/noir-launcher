@@ -40,6 +40,12 @@ pub fn execute_item(item: &SearchItem) -> Execution {
             }
             Execution::Launched
         }
+        EntryKind::Copy { text } => {
+            if let Err(error) = copy_to_clipboard(text) {
+                eprintln!("noir-launcher: could not copy row: {error}");
+            }
+            Execution::Dismiss
+        }
         EntryKind::Submenu { .. } => Execution::KeepOpen,
     }
 }
@@ -61,6 +67,34 @@ fn copy_to_clipboard(text: &str) -> io::Result<()> {
         return Err(io::Error::other(format!("wl-copy exited with {status}")));
     }
     write_result
+}
+
+/// Runs a dotfiles script with `query` as its argument and returns the
+/// non-empty trimmed stdout lines. Refuses paths outside the configured
+/// script directories and reports spawn and exit failures.
+pub fn run_inline_script(path: &Path, query: &str) -> Result<Vec<String>, String> {
+    let resolved = validated_script_path(path).ok_or_else(|| {
+        format!(
+            "noir-launcher: refused to run invalid script path {}",
+            path.display()
+        )
+    })?;
+    let output = Command::new(&resolved)
+        .arg(query)
+        .output()
+        .map_err(|error| format!("noir-launcher: could not run inline script: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "noir-launcher: inline script exited with {}",
+            output.status
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 fn copy_error_message(error: &io::Error) -> String {
@@ -97,6 +131,59 @@ fn shell_quote(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::usage::usage_key;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("noir-exec-{}-{id}", std::process::id()));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn script(&self, name: &str, body: &str) -> std::path::PathBuf {
+            let path = self.0.join(name);
+            fs::write(&path, body).unwrap();
+            let mut permissions = fs::metadata(&path).unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&path, permissions).unwrap();
+            path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    struct ScriptDirsGuard {
+        previous: Option<String>,
+    }
+
+    impl ScriptDirsGuard {
+        fn point_at(dir: &std::path::Path) -> Self {
+            let previous = std::env::var_os("NOIR_LAUNCHER_SCRIPT_DIRS")
+                .map(|value| value.to_string_lossy().into_owned());
+            std::env::set_var("NOIR_LAUNCHER_SCRIPT_DIRS", dir);
+            Self { previous }
+        }
+    }
+
+    impl Drop for ScriptDirsGuard {
+        fn drop(&mut self) {
+            match self.previous.take() {
+                Some(value) => std::env::set_var("NOIR_LAUNCHER_SCRIPT_DIRS", value),
+                None => std::env::remove_var("NOIR_LAUNCHER_SCRIPT_DIRS"),
+            }
+        }
+    }
 
     #[test]
     fn copy_error_message_includes_the_failure_reason() {
@@ -105,5 +192,42 @@ mod tests {
             copy_error_message(&error),
             "noir-launcher: could not copy calculator result: wl-copy not found"
         );
+    }
+
+    #[test]
+    fn copy_rows_carry_no_usage_key() {
+        let item = SearchItem {
+            title: "translated".into(),
+            subtitle: "Translate".into(),
+            keywords: vec![],
+            kind: EntryKind::Copy {
+                text: "translated".into(),
+            },
+        };
+        assert_eq!(usage_key(&item), None);
+    }
+
+    static SCRIPT_DIRS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn inline_runner_returns_trimmed_stdout_lines() {
+        let _lock = SCRIPT_DIRS_LOCK.lock().unwrap();
+        let temp = TempDir::new();
+        let script = temp.script("echoer", "#!/bin/sh\nprintf '  one  \\n\\n%s\\n' \"$1\"\n");
+        let _guard = ScriptDirsGuard::point_at(&temp.0);
+        assert_eq!(
+            run_inline_script(&script, "query text").unwrap(),
+            ["one", "query text"]
+        );
+    }
+
+    #[test]
+    fn inline_runner_rejects_failures_and_outside_paths() {
+        let _lock = SCRIPT_DIRS_LOCK.lock().unwrap();
+        let temp = TempDir::new();
+        let failing = temp.script("failing", "#!/bin/sh\nexit 3\n");
+        let _guard = ScriptDirsGuard::point_at(&temp.0);
+        assert!(run_inline_script(&failing, "query").is_err());
+        assert!(run_inline_script(std::path::Path::new("/bin/true"), "query").is_err());
     }
 }

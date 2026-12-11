@@ -54,6 +54,7 @@ pub fn glyph_for(kind: &EntryKind) -> Option<Glyph> {
     match kind {
         EntryKind::App { .. } | EntryKind::Emoji { .. } => None,
         EntryKind::Calc { .. } => Some(Glyph::Calculator),
+        EntryKind::Copy { .. } => Some(Glyph::Terminal),
         EntryKind::Submenu { .. } => Some(Glyph::Folder),
         EntryKind::Script { category, .. } => Some(if category.eq_ignore_ascii_case("Install") {
             Glyph::Package
@@ -120,6 +121,16 @@ mod tests {
     }
 
     #[test]
+    fn inline_result_rows_use_the_terminal_tile() {
+        assert_eq!(
+            glyph_for(&EntryKind::Copy {
+                text: "translated".to_string()
+            }),
+            Some(Glyph::Terminal)
+        );
+    }
+
+    #[test]
     fn emojis_render_their_own_glyph_without_a_tile() {
         assert_eq!(
             glyph_for(&EntryKind::Emoji {
@@ -142,6 +153,7 @@ mod tests {
             path: "/x".to_string(),
             category: category.to_string(),
             terminal: false,
+            output: false,
         }
     }
 

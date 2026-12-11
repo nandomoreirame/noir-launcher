@@ -148,7 +148,7 @@ pub fn usage_key(item: &SearchItem) -> Option<String> {
         EntryKind::App { exec, .. } => Some(format!("app:{exec}")),
         EntryKind::Script { path, .. } => Some(format!("script:{path}")),
         EntryKind::Emoji { glyph } => Some(crate::emojis::usage_key_for(glyph)),
-        EntryKind::Calc { .. } | EntryKind::Submenu { .. } => None,
+        EntryKind::Calc { .. } | EntryKind::Copy { .. } | EntryKind::Submenu { .. } => None,
     }
 }
 
@@ -305,6 +305,7 @@ mod tests {
             path: "example.sh".into(),
             category: "Scripts".into(),
             terminal: false,
+            output: false,
         };
         assert_eq!(usage_key(&item).as_deref(), Some("script:example.sh"));
 
