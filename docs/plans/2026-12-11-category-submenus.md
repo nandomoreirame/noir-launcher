@@ -5,7 +5,8 @@
 **Goal:** Make the top-level browse list show the five categories only, and make each submenu list all of its items.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** a4a3fb1d63b0aabf448f44af0d5ed8a02198eced
+**Status:** done
 **Total Tasks:** 2
 
 ## Read first
@@ -68,3 +69,10 @@
 **Touches:** `src/search.rs`, `src/ui.rs`
 **Done when:** `cargo test filter_by_category` prints `test result: ok`
 **Refactor:** remove the magic number 8 from the `rank_items` call site by naming the empty-query-in-submenu case
+
+## Verification
+
+- Formatting, Clippy, and all 30 tests passed.
+- On headless Umbriel at 1280x720, Down showed the five categories. Enter opened Install with an empty query. Escape and empty Backspace left the submenu.
+- Install, Webapps, and Scripts showed only their fixture items. In Apps, the query returned eight entries. After clearing it, Down scrolled to the twelfth entry and Enter launched it.
+- Hyperfine measured cold-process medians of 295.3 ms before and 301.1 ms after, with 20 runs per release binary in one headless Umbriel session.
