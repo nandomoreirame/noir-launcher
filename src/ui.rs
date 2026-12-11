@@ -385,7 +385,46 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
         }
     });
 
+    if env::var("NOIR_LAUNCHER_FRAME_TIMING").as_deref() == Ok("1") {
+        log_first_presentation(&window);
+    }
+
     window
+}
+
+fn log_first_presentation(window: &ApplicationWindow) {
+    let mapped_at = Rc::new(Cell::new(0));
+    {
+        let mapped_at = Rc::clone(&mapped_at);
+        window.connect_unmap(move |_| mapped_at.set(0));
+    }
+    window.connect_map(move |window| {
+        let started = glib::monotonic_time();
+        mapped_at.set(started);
+        let mapped_at = Rc::clone(&mapped_at);
+        let first_frame = Cell::new(None);
+
+        window.add_tick_callback(move |_, clock| {
+            if mapped_at.get() != started || glib::monotonic_time() - started > 5_000_000 {
+                return glib::ControlFlow::Break;
+            }
+            let current = clock.frame_counter();
+            let first = first_frame.get().unwrap_or(current);
+            first_frame.set(Some(first));
+            let present_time = (first.max(clock.history_start())..current)
+                .filter_map(|frame| clock.timings(frame))
+                .filter(gdk::FrameTimings::is_complete)
+                .map(|timings| timings.presentation_time())
+                .find(|&time| time >= started);
+
+            if let Some(time) = present_time {
+                eprintln!("first-presented {time}");
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+    });
 }
 
 fn populate_list(list_box: &ListBox, items: &[SearchItem]) {

@@ -60,7 +60,8 @@ wait_for_events() {
 
 unset NOIR_LAUNCHER_BENCH
 export GDK_BACKEND=wayland
-NOIR_LAUNCHER_LOG=1 ./target/release/noir-launcher 2>"$log" &
+export GTK_A11Y=none
+NOIR_LAUNCHER_LOG=1 sh scripts/toggle.sh 2>"$log" &
 daemon=$!
 wait_for_events 'shown'
 timeout 5 ./target/release/noir-launcher || fail "second invocation did not exit"
@@ -76,5 +77,11 @@ hidden
 shown
 hidden'
 kill -0 "$daemon" 2>/dev/null || fail "daemon did not survive hiding"
+timeout 5 sh scripts/toggle.sh || fail "D-Bus shortcut did not exit"
+wait_for_events 'shown
+hidden
+shown
+hidden
+shown'
 echo "daemon-smoke: PASS"
 SMOKE

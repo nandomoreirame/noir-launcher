@@ -2,8 +2,9 @@
 
 **Goal:** Make the measurement repeatable, measure the resident window, decide on the cairo renderer and record the result.
 **Origin:** /dev plan (2026-12-11)
+**Base:** e3f8150
 **Kind:** feature
-**Status:** todo
+**Status:** in progress
 **Total Tasks:** 2
 
 ## Read first
