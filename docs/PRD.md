@@ -559,7 +559,6 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 
 | # | Question | Origin | Blocks | Owner |
 |---|----------|--------|--------|-------|
-| Q1 | Which license for the public repository? | Public GitHub release | Release | Author |
 | Q2 | Upgrade `gtk4` to 0.11 and `gtk4-layer-shell` to 0.9 now or after measuring? | Verified versions | F1 | Author |
 | Q3 | Which terminal command runs `terminal` scripts, and where is it configured? | F4 | F4 | Author |
 | Q4 | Where does the small config file live and what does it hold (scripts directories, terminal)? | F4 | F4 | Author |
@@ -570,6 +569,7 @@ Both GTK crates are behind their latest releases (0.9 vs 0.11.5 and 0.4 vs 0.9.0
 | # | Decision | Origin | Resolution | Rationale |
 |---|----------|--------|------------|-----------|
 | 1 | Grilling | Compact depth | Skipped | Single user, one-day POC already built |
+| Q1 | Public repository license | Public GitHub release | MIT | Matches the maintainer's public projects |
 | Q6 | F8 backdrop | Umbriel layer trial | Dim only at `dim_behind = 0.5` | Radius 3 and `blur_ignore_alpha = 0.5` produced no visible blur behind the opaque box |
 
 ---
