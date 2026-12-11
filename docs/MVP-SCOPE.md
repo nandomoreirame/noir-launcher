@@ -192,6 +192,7 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
   | Cairo | 141.3 ms | 89.3 ms | 83.3 ms | 16.4 ms | 28.8 ms |
 
   - The final binary invocation exceeded 50 ms. The Umbriel shortcut runs `sh "$HOME/hub/projects/devtools/noir-launcher/scripts/toggle.sh"`. The script activates the daemon over D-Bus and starts the release binary when activation is unavailable.
+  - Design refinement check on 2026-12-11 (release build, default renderer, `sh scripts/bench-cold-open.sh`, 20 runs, 3 warmups), after the row icons and glyphs landed. The empty-window run is the budget check: cold process 206.0 ms, binary first frame 69.4 ms, D-Bus shortcut command 16.4 ms and D-Bus shortcut first frame 27.8 ms. The largest increase over the baseline table is 2.6 ms, so the budget of 10 ms holds. A second run with `NOIR_LAUNCHER_QUERY=co` (eight rows with icons built before the first frame) measured a cold process of 285.2 ms and a D-Bus shortcut first frame of 26.7 ms. Icons load when the list fills, so the first keystroke after the daemon starts pays that cost (about 79 ms on a cold start); opening the resident window does not.
   - Keep the default renderer. Side-by-side captures of the empty input and search results showed pixel differences with cairo.
 - [ ] **M2:** shortcut bound in niri and 10 daily scripts annotated
 - [ ] **M3:** 14-day trial completed
