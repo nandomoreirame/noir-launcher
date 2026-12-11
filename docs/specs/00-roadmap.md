@@ -18,6 +18,68 @@ source_docs:
 
 The author needs a fast launcher for apps, quick math and dotfiles scripts, but Vicinae carries an extension ecosystem and a daemon that go unused. noir-launcher is one small Rust binary (GTK4 and `gtk4-layer-shell`) that opens a centered input on niri, searches `.desktop` apps, evaluates math inline and runs scripts annotated with `# @launcher.*` headers. The MVP hypothesis: a small purpose-built binary replaces Vicinae for these three jobs, opening in under 50 ms. The POC already covers F1 to F4 in raw form, so the early sprints harden and measure instead of building from scratch.
 
+<!-- roadmap:progress:start -->
+## Progresso e prazo
+
+Atualizado em 11/12/2026 por `/roadmap`. Não edite entre os marcadores: o próximo `/roadmap` reescreve este bloco.
+
+### Velocidade medida
+
+| Janela | Planos fechados | Pontos de esforço | Pontos por dia corrido | Commits | Dias com commit | Linhas de código |
+|---|---|---|---|---|---|---|
+| 7 dias | 0 | 0 | 0.00 | 3 | 1 | 1321 |
+| 14 dias | 0 | 0 | 0.00 | 3 | 1 | 1321 |
+| 28 dias | 0 | 0 | 0.00 | 3 | 1 | 1321 |
+| Total | 0 | 0 | 0.00 | 3 | 1 | 1321 |
+
+Ainda sem planos concluídos no histórico: não há como estimar a velocidade. Feche um plano (`Status: done`) e rode `/roadmap` de novo.
+
+### Grafo de dependências
+
+**Caminho crítico (1 pontos):** `cold-open-baseline`
+
+**Pode começar agora:** `cold-open-baseline`, `centered-input`, `inline-calculator`, `backdrop-blur`, `public-release`, `desktop-app-search`, `dotfiles-scripts`, `category-submenus`, `daemon-mode`, `usage-ranking`
+
+A coluna "Depends on" do Feature Index gera o diagrama. Linhas concluídas não aparecem.
+
+```mermaid
+flowchart LR
+  subgraph Cold["Cold"]
+    cold_open_baseline["cold-open-baseline<br/>1 pts"]
+  end
+  subgraph Centered["Centered"]
+    centered_input["centered-input<br/>1 pts"]
+  end
+  subgraph Inline["Inline"]
+    inline_calculator["inline-calculator<br/>1 pts"]
+  end
+  subgraph Backdrop["Backdrop"]
+    backdrop_blur["backdrop-blur<br/>1 pts"]
+  end
+  subgraph Public["Public"]
+    public_release["public-release<br/>1 pts"]
+  end
+  subgraph Desktop["Desktop"]
+    desktop_app_search["desktop-app-search<br/>1 pts"]
+  end
+  subgraph Dotfiles["Dotfiles"]
+    dotfiles_scripts["dotfiles-scripts<br/>1 pts"]
+  end
+  subgraph Category["Category"]
+    category_submenus["category-submenus<br/>1 pts"]
+  end
+  subgraph Daemon["Daemon"]
+    daemon_mode["daemon-mode<br/>1 pts"]
+  end
+  subgraph Usage["Usage"]
+    usage_ranking["usage-ranking<br/>1 pts"]
+  end
+  classDef critical stroke:#e5484d,stroke-width:3px
+  class cold_open_baseline critical
+```
+
+<!-- roadmap:progress:end -->
+
 ## Sprint Table
 
 | Sprint | Slug | Goal | Features | Depends on | Done criteria |
