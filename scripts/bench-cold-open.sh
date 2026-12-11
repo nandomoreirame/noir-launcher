@@ -32,7 +32,8 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 # Isolate application registration so an existing daemon is never toggled.
-exec dbus-run-session -- python3 - <<'PY'
+export GTK_A11Y=none
+exec dbus-run-session --config-file=scripts/test-session.conf -- python3 - <<'PY'
 import json
 import os
 from pathlib import Path
@@ -114,7 +115,7 @@ def measure(env, folder, label):
 
 
 def main():
-    env = dict(os.environ, GDK_BACKEND="wayland", GTK_A11Y="none")
+    env = dict(os.environ, GDK_BACKEND="wayland")
     for name in ("NOIR_LAUNCHER_BENCH", "NOIR_LAUNCHER_LOG", "NOIR_LAUNCHER_FRAME_TIMING"):
         env.pop(name, None)
     compare_cairo = env.pop("GSK_RENDERER", None) == "cairo"

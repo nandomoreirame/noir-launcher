@@ -25,7 +25,8 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 # Give the test its own application ID registration.
-exec dbus-run-session -- sh -eu <<'SMOKE'
+export GTK_A11Y=none
+exec dbus-run-session --config-file=scripts/test-session.conf -- sh -eu <<'SMOKE'
 log=$(mktemp)
 daemon=
 cleanup() {
@@ -60,7 +61,6 @@ wait_for_events() {
 
 unset NOIR_LAUNCHER_BENCH
 export GDK_BACKEND=wayland
-export GTK_A11Y=none
 NOIR_LAUNCHER_LOG=1 sh scripts/toggle.sh 2>"$log" &
 daemon=$!
 wait_for_events 'shown'
