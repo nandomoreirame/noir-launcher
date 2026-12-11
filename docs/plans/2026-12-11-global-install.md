@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 01499cdf1d49a508676ec508423de0bae56f2a50
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 6
 
 ## Read first
@@ -148,3 +148,14 @@ Note: the key presses need the maintainer. Ask for them at the end and list what
 - Benchmark: see the global install note in `docs/MVP-SCOPE.md`. The D-Bus shortcut first frame is 2.1 ms above the baseline.
 - Not run by the agent: real key presses (`Super+D`, `Ctrl+Space`, `Mod+Alt+V`) and a fresh login to confirm the autostart. One early screenshot taken right after a `--background` start showed the box; three later captures did not, and the smoke test never logs `shown` for that start, so it was not reproduced.
 - The edits in `~/.dotfiles/configs/umbriel/` are uncommitted in the dotfiles repository, as the plan requires.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 01499cdf1d49a508676ec508423de0bae56f2a50..9cf0f22
+**Reviewer:** Antigravity independent review
+**Gates:** PASS, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (49 passed), `cargo test cli` (5 passed), `sh scripts/install-test.sh` (PASS), `sh scripts/daemon-smoke.sh` (PASS), `check_test_tamper.py` (OK)
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| - | - | None (real key presses `Super+D`, `Ctrl+Space`, `Mod+Alt+V` and login autostart are maintainer to confirm) | - |
