@@ -1,4 +1,5 @@
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -72,22 +73,36 @@ fn parse_keywords(raw: &str) -> Vec<String> {
         .collect()
 }
 
-/// Scans `~/.dotfiles/bin/sys`, `~/.dotfiles/bin/utils`, and `~/.dotfiles/configs/launcher/scripts`
-/// for scripts annotated with `# @launcher.title`.
-pub fn load_scripts() -> Vec<ScriptEntry> {
-    let Ok(home) = env::var("HOME") else {
+fn script_dirs(home: Option<&Path>, override_value: Option<&OsStr>) -> Vec<PathBuf> {
+    if let Some(value) = override_value {
+        return env::split_paths(value)
+            .filter(|path| !path.as_os_str().is_empty())
+            .collect();
+    }
+    let Some(home) = home else {
         return Vec::new();
     };
-    let dotfiles = PathBuf::from(home).join(".dotfiles");
-    let dirs = [
+    let dotfiles = home.join(".dotfiles");
+    vec![
         dotfiles.join("bin/sys"),
         dotfiles.join("bin/utils"),
         dotfiles.join("configs/launcher/scripts"),
-    ];
+    ]
+}
 
+fn configured_script_dirs() -> Vec<PathBuf> {
+    let home = env::var_os("HOME").filter(|value| !value.is_empty());
+    let override_value = env::var_os("NOIR_LAUNCHER_SCRIPT_DIRS");
+    script_dirs(home.as_deref().map(Path::new), override_value.as_deref())
+}
+
+/// Scans the configured directories for scripts annotated with `# @launcher.title`.
+///
+/// `NOIR_LAUNCHER_SCRIPT_DIRS` replaces the default dotfiles directories when set.
+pub fn load_scripts() -> Vec<ScriptEntry> {
     let mut scripts = Vec::new();
-    for dir in &dirs {
-        scan_dir(dir, 2, &mut scripts);
+    for dir in configured_script_dirs() {
+        scan_dir(&dir, 2, &mut scripts);
     }
     scripts.sort_by_cached_key(|a| a.title.to_lowercase());
     scripts
@@ -117,6 +132,35 @@ fn scan_dir(dir: &Path, depth: u8, out: &mut Vec<ScriptEntry>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_dirs_defaults_to_dotfiles() {
+        let home = env::temp_dir().join("noir-test-home");
+        assert_eq!(
+            script_dirs(Some(&home), None),
+            [
+                home.join(".dotfiles/bin/sys"),
+                home.join(".dotfiles/bin/utils"),
+                home.join(".dotfiles/configs/launcher/scripts"),
+            ]
+        );
+    }
+
+    #[test]
+    fn script_dirs_override_replaces_defaults_and_skips_empty_segments() {
+        let home = env::temp_dir().join("noir-test-home");
+        for value in ["/a:/b", "/a::/b"] {
+            assert_eq!(
+                script_dirs(Some(&home), Some(value.as_ref())),
+                [PathBuf::from("/a"), PathBuf::from("/b")]
+            );
+        }
+        assert!(script_dirs(Some(&home), Some("".as_ref())).is_empty());
+        assert_eq!(
+            script_dirs(None, Some("/a".as_ref())),
+            [PathBuf::from("/a")]
+        );
+    }
 
     #[test]
     fn parses_launcher_headers_from_script() {
