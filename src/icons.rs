@@ -1,8 +1,13 @@
 use std::path::Path;
 
-use gtk4::{gdk, gdk_pixbuf::Pixbuf, IconTheme, Image};
+use gtk4::{gdk, gdk_pixbuf::Pixbuf, gio, glib, IconTheme, Image};
+
+use crate::search::EntryKind;
 
 const APP_ICON_SIZE: i32 = 28;
+const GLYPH_SIZE: i32 = 18;
+pub const GLYPH_MUTED: &str = "#A1A1AA";
+pub const GLYPH_ACCENT: &str = "#F5A623";
 const FALLBACK_ICON: &str = "application-x-executable";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -17,6 +22,63 @@ fn classify_icon(value: &str) -> IconSource<'_> {
         IconSource::File(path)
     } else {
         IconSource::Theme(value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Glyph {
+    Package,
+    Globe,
+    Settings,
+    Terminal,
+    Calculator,
+    Folder,
+}
+
+impl Glyph {
+    fn svg(self) -> &'static str {
+        match self {
+            Self::Package => include_str!("../assets/icons/package.svg"),
+            Self::Globe => include_str!("../assets/icons/globe.svg"),
+            Self::Settings => include_str!("../assets/icons/settings.svg"),
+            Self::Terminal => include_str!("../assets/icons/terminal.svg"),
+            Self::Calculator => include_str!("../assets/icons/calculator.svg"),
+            Self::Folder => include_str!("../assets/icons/folder.svg"),
+        }
+    }
+}
+
+/// Chooses the Lucide glyph for a row. Apps show their own icon, so they have none.
+pub fn glyph_for(kind: &EntryKind) -> Option<Glyph> {
+    match kind {
+        EntryKind::App { .. } => None,
+        EntryKind::Calc { .. } => Some(Glyph::Calculator),
+        EntryKind::Submenu { .. } => Some(Glyph::Folder),
+        EntryKind::Script { category, .. } => Some(if category.eq_ignore_ascii_case("Install") {
+            Glyph::Package
+        } else if category.eq_ignore_ascii_case("Webapps") {
+            Glyph::Globe
+        } else if category.eq_ignore_ascii_case("System") {
+            Glyph::Settings
+        } else {
+            Glyph::Terminal
+        }),
+    }
+}
+
+/// Renders an embedded glyph at 18 px with the given stroke color.
+pub fn glyph_image(glyph: Glyph, color: &str) -> Image {
+    let svg = glyph.svg().replace("currentColor", color);
+    let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(svg.into_bytes()));
+    match Pixbuf::from_stream_at_scale(
+        &stream,
+        GLYPH_SIZE,
+        GLYPH_SIZE,
+        true,
+        gio::Cancellable::NONE,
+    ) {
+        Ok(pixbuf) => Image::from_paintable(Some(&gdk::Texture::for_pixbuf(&pixbuf))),
+        Err(_) => Image::new(),
     }
 }
 
@@ -61,6 +123,45 @@ mod tests {
         assert_eq!(
             classify_icon("relative/icon.png"),
             IconSource::Theme("relative/icon.png")
+        );
+    }
+
+    fn script(category: &str) -> EntryKind {
+        EntryKind::Script {
+            path: "/x".to_string(),
+            category: category.to_string(),
+            terminal: false,
+        }
+    }
+
+    #[test]
+    fn maps_every_kind_and_category_to_a_glyph() {
+        assert_eq!(glyph_for(&script("Install")), Some(Glyph::Package));
+        assert_eq!(glyph_for(&script("Webapps")), Some(Glyph::Globe));
+        assert_eq!(glyph_for(&script("System")), Some(Glyph::Settings));
+        assert_eq!(glyph_for(&script("Scripts")), Some(Glyph::Terminal));
+        assert_eq!(glyph_for(&script("Anything else")), Some(Glyph::Terminal));
+        assert_eq!(glyph_for(&script("install")), Some(Glyph::Package));
+        assert_eq!(
+            glyph_for(&EntryKind::Calc {
+                expression: "1+1".to_string(),
+                result: "2".to_string(),
+            }),
+            Some(Glyph::Calculator)
+        );
+        assert_eq!(
+            glyph_for(&EntryKind::Submenu {
+                category: "Apps".to_string(),
+            }),
+            Some(Glyph::Folder)
+        );
+        assert_eq!(
+            glyph_for(&EntryKind::App {
+                exec: "x".to_string(),
+                terminal: false,
+                icon: None,
+            }),
+            None
         );
     }
 }

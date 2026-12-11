@@ -17,7 +17,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::exec::{execute_item, Execution};
-use crate::icons::app_icon;
+use crate::icons::{app_icon, glyph_for, glyph_image, GLYPH_ACCENT, GLYPH_MUTED};
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
 use crate::usage::{state_file, usage_key, UsageStore};
@@ -241,6 +241,11 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
         entry.connect_changed(move |e| {
             refresh_list(&e.text(), false);
         });
+    }
+
+    // Development aid for screenshot checks: start with a query already typed.
+    if let Ok(query) = env::var("NOIR_LAUNCHER_QUERY") {
+        entry.set_text(&query);
     }
 
     let activate_selected = {
@@ -467,6 +472,23 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             image.add_css_class("app-icon");
             image.set_valign(gtk4::Align::Center);
             icon_slot.set_center_widget(Some(&image));
+        } else if let Some(glyph) = glyph_for(&item.kind) {
+            let color = if matches!(item.kind, EntryKind::Calc { .. }) {
+                GLYPH_ACCENT
+            } else {
+                GLYPH_MUTED
+            };
+            let tile = GtkBox::new(Orientation::Horizontal, 0);
+            tile.add_css_class("glyph-tile");
+            tile.set_size_request(32, 32);
+            tile.set_halign(gtk4::Align::Center);
+            tile.set_valign(gtk4::Align::Center);
+            let image = glyph_image(glyph, color);
+            image.set_halign(gtk4::Align::Center);
+            image.set_valign(gtk4::Align::Center);
+            image.set_hexpand(true);
+            tile.append(&image);
+            icon_slot.set_center_widget(Some(&tile));
         }
         let text_line = GtkBox::new(Orientation::Horizontal, 8);
         text_line.set_hexpand(true);

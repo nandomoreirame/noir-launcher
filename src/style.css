@@ -95,3 +95,9 @@ list.results-list row.result-row:selected .row-title {
 .app-icon {
   color: #A1A1AA;
 }
+
+.glyph-tile {
+  background-color: #121214;
+  border: 1px solid #222226;
+  border-radius: 6px;
+}
