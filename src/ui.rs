@@ -198,6 +198,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
 
     let refresh_list = {
         let catalog = Rc::clone(&catalog);
+        let usage = Rc::clone(&usage);
         let active_submenu = Rc::clone(&active_submenu);
         let current_results = Rc::clone(&current_results);
         let list_box = list_box.clone();
@@ -221,10 +222,11 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
             }
 
             let catalog = catalog.borrow();
+            let usage = usage.borrow();
             let ranked = match submenu {
-                Some(ref cat) => submenu_entries(query, cat, &catalog, MAX_VISIBLE_RESULTS),
+                Some(ref cat) => submenu_entries(query, cat, &catalog, MAX_VISIBLE_RESULTS, &usage),
                 None if query.trim().is_empty() => top_level_entries(&catalog),
-                None => rank_items(query, &catalog, MAX_VISIBLE_RESULTS),
+                None => rank_items(query, &catalog, MAX_VISIBLE_RESULTS, &usage),
             };
             populate_list(&list_box, &ranked);
             *current_results.borrow_mut() = ranked;
@@ -537,7 +539,13 @@ mod tests {
 
         for query in ["INTERNET", "browser", "exam"] {
             assert_eq!(
-                rank_items(query, std::slice::from_ref(&item), 1).as_slice(),
+                rank_items(
+                    query,
+                    std::slice::from_ref(&item),
+                    1,
+                    &UsageStore::default()
+                )
+                .as_slice(),
                 std::slice::from_ref(&item)
             );
         }

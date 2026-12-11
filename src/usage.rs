@@ -14,7 +14,6 @@ pub struct UsageStore {
 }
 
 impl UsageStore {
-    #[cfg(test)]
     pub fn count(&self, key: &str) -> u64 {
         self.counts.get(key).copied().unwrap_or(0)
     }

@@ -1,4 +1,5 @@
 use crate::calc;
+use crate::usage::{usage_key, UsageStore};
 
 /// Kind of actionable item displayed in the launcher results list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,7 +80,12 @@ pub fn fuzzy_score(query: &str, target: &str) -> Option<i32> {
 }
 
 /// Ranks items against `query`, prepending an inline calculator result when applicable.
-pub fn rank_items(query: &str, items: &[SearchItem], limit: usize) -> Vec<SearchItem> {
+pub fn rank_items(
+    query: &str,
+    items: &[SearchItem],
+    limit: usize,
+    usage: &UsageStore,
+) -> Vec<SearchItem> {
     let trimmed = query.trim();
     let mut results = Vec::new();
 
@@ -95,7 +101,7 @@ pub fn rank_items(query: &str, items: &[SearchItem], limit: usize) -> Vec<Search
         });
     }
 
-    rank_matches(trimmed, items, limit, results)
+    rank_matches(trimmed, items, limit, results, usage)
 }
 
 fn rank_matches(
@@ -103,12 +109,13 @@ fn rank_matches(
     items: &[SearchItem],
     limit: usize,
     mut results: Vec<SearchItem>,
+    usage: &UsageStore,
 ) -> Vec<SearchItem> {
     if query.is_empty() {
         results.extend(items.iter().take(limit).cloned());
         return results;
     }
-    let mut scored: Vec<(i32, &SearchItem)> = items
+    let mut scored: Vec<_> = items
         .iter()
         .filter_map(|item| {
             let title_score = fuzzy_score(query, &item.title).map(|s| s + 20);
@@ -122,7 +129,8 @@ fn rank_matches(
                 .into_iter()
                 .flatten()
                 .max()?;
-            Some((best, item))
+            let count = usage_key(item).as_deref().map_or(0, |key| usage.count(key));
+            Some(((best, count), item))
         })
         .collect();
 
@@ -166,13 +174,14 @@ pub fn submenu_entries(
     category: &str,
     catalog: &[SearchItem],
     limit: usize,
+    usage: &UsageStore,
 ) -> Vec<SearchItem> {
     let items = filter_by_category(category, catalog);
     let query = query.trim();
     if query.is_empty() {
         items
     } else {
-        rank_matches(query, &items, limit, Vec::new())
+        rank_matches(query, &items, limit, Vec::new(), usage)
     }
 }
 
@@ -180,13 +189,46 @@ pub fn submenu_entries(
 mod tests {
     use super::*;
 
+    #[test]
+    fn rank_breaks_equal_scores_by_usage_then_title() {
+        let items = [app("Demo Beta"), app("Demo Able")];
+        let mut usage = UsageStore::default();
+        assert_eq!(
+            rank_items("demo", &items, 8, &usage),
+            [items[1].clone(), items[0].clone()]
+        );
+
+        usage.record("app:Demo Beta");
+        assert_eq!(rank_items("demo", &items, 8, &usage), items);
+        assert_eq!(submenu_entries("demo", "Apps", &items, 8, &usage), items);
+
+        let alphabetical = [items[1].clone(), items[0].clone()];
+        assert_eq!(rank_items("", &alphabetical, 8, &usage), alphabetical);
+        assert_eq!(
+            submenu_entries("", "Apps", &alphabetical, 8, &usage),
+            alphabetical
+        );
+    }
+
+    #[test]
+    fn rank_keeps_fuzzy_score_ahead_of_usage() {
+        let items = [app("Another Demo"), app("Demo App")];
+        let mut usage = UsageStore::default();
+        usage.record("app:Another Demo");
+        usage.record("app:Another Demo");
+        assert_eq!(
+            rank_items("demo", &items, 8, &usage),
+            [items[1].clone(), items[0].clone()]
+        );
+    }
+
     fn app(title: &str) -> SearchItem {
         SearchItem {
             title: title.into(),
             subtitle: String::new(),
             keywords: vec![],
             kind: EntryKind::App {
-                exec: "example".into(),
+                exec: title.into(),
                 terminal: false,
                 icon: None,
             },
@@ -232,9 +274,13 @@ mod tests {
             },
         });
 
-        assert_eq!(submenu_entries(" ", "Apps", &items, 8), apps);
-        assert_eq!(submenu_entries("demo", "Apps", &items, 8), apps[..8]);
-        assert!(submenu_entries("2+2", "Apps", &items, 8).is_empty());
+        let usage = UsageStore::default();
+        assert_eq!(submenu_entries(" ", "Apps", &items, 8, &usage), apps);
+        assert_eq!(
+            submenu_entries("demo", "Apps", &items, 8, &usage),
+            apps[..8]
+        );
+        assert!(submenu_entries("2+2", "Apps", &items, 8, &usage).is_empty());
     }
 
     #[test]
@@ -278,7 +324,7 @@ mod tests {
                 icon: None,
             },
         }];
-        let ranked = rank_items("2+2", &items, 8);
+        let ranked = rank_items("2+2", &items, 8, &UsageStore::default());
         assert!(!ranked.is_empty());
         assert_eq!(
             ranked[0].kind,
