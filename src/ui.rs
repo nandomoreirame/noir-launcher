@@ -3,7 +3,8 @@ use std::env;
 use std::ffi::OsString;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::Instant;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use gtk4::gdk;
 use gtk4::gio;
@@ -17,7 +18,7 @@ use gtk4::{
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::desktop::{load_desktop_apps, DesktopApp};
-use crate::exec::{execute_item, Execution};
+use crate::exec::{execute_item, run_inline_script, Execution};
 use crate::icons::{app_icon, glyph_for, glyph_image, GLYPH_ACCENT, GLYPH_MUTED};
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
@@ -26,6 +27,26 @@ use crate::usage::{state_file, usage_key, UsageStore};
 use crate::visibility::Visibility;
 
 const MAX_VISIBLE_RESULTS: usize = 8;
+
+/// A dotfiles script that answers inline: typing runs it and lists stdout rows.
+#[derive(Clone)]
+struct InlineScript {
+    title: String,
+    path: String,
+}
+
+/// Builds one copyable row per inline script output line.
+fn copy_items(script_title: &str, lines: Vec<String>) -> Vec<SearchItem> {
+    lines
+        .into_iter()
+        .map(|line| SearchItem {
+            title: line.clone(),
+            subtitle: script_title.to_string(),
+            keywords: Vec::new(),
+            kind: EntryKind::Copy { text: line },
+        })
+        .collect()
+}
 
 /// Builds the full index of submenus, desktop apps, and annotated dotfiles scripts.
 fn build_catalog() -> Vec<SearchItem> {
@@ -219,6 +240,9 @@ fn build_window(
     ));
     let active_submenu: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
+    let inline_script: Rc<RefCell<Option<InlineScript>>> = Rc::new(RefCell::new(None));
+    let inline_generation: Rc<Cell<u64>> = Rc::new(Cell::new(0));
+    let (inline_tx, inline_rx) = mpsc::channel::<(u64, String, Result<Vec<String>, String>)>();
 
     let window = ApplicationWindow::builder()
         .application(app)
@@ -271,6 +295,21 @@ fn build_window(
 
     window.set_child(Some(&container));
 
+    // Clears submenu and inline script mode together so Escape, empty
+    // Backspace and hide share one exit path and cancel pending inline runs.
+    let exit_modes = {
+        let active_submenu = Rc::clone(&active_submenu);
+        let inline_script = Rc::clone(&inline_script);
+        let inline_generation = Rc::clone(&inline_generation);
+        let submenu_badge = submenu_badge.clone();
+        Rc::new(move || {
+            *active_submenu.borrow_mut() = None;
+            *inline_script.borrow_mut() = None;
+            inline_generation.set(inline_generation.get().wrapping_add(1));
+            submenu_badge.set_visible(false);
+        })
+    };
+
     let refresh_list = {
         let catalog = Rc::clone(&catalog);
         let usage = Rc::clone(&usage);
@@ -279,8 +318,38 @@ fn build_window(
         let list_box = list_box.clone();
         let scrolled = scrolled.clone();
         let submenu_badge = submenu_badge.clone();
+        let inline_script = Rc::clone(&inline_script);
+        let inline_generation = Rc::clone(&inline_generation);
+        let inline_tx = inline_tx.clone();
 
         Rc::new(move |query: &str, force_show: bool| {
+            if let Some(inline) = inline_script.borrow().clone() {
+                submenu_badge.set_text(&inline.title);
+                submenu_badge.set_visible(true);
+                let generation = inline_generation.get().wrapping_add(1);
+                inline_generation.set(generation);
+                if query.trim().is_empty() {
+                    populate_list(&list_box, &[]);
+                    current_results.borrow_mut().clear();
+                    scrolled.set_visible(false);
+                    return;
+                }
+                let tx = inline_tx.clone();
+                let path = inline.path.clone();
+                let title = inline.title.clone();
+                let query = query.to_string();
+                let generation_guard = Rc::clone(&inline_generation);
+                glib::timeout_add_local_once(Duration::from_millis(300), move || {
+                    if generation_guard.get() != generation {
+                        return;
+                    }
+                    std::thread::spawn(move || {
+                        let result = run_inline_script(Path::new(&path), &query);
+                        let _ = tx.send((generation, title, result));
+                    });
+                });
+                return;
+            }
             let submenu = active_submenu.borrow().clone();
             if let Some(ref cat) = submenu {
                 submenu_badge.set_text(cat);
@@ -316,6 +385,38 @@ fn build_window(
         });
     }
 
+    // Collects finished inline script runs on the main thread and shows the
+    // rows of the latest keystroke only; older generations are discarded.
+    {
+        let list_box = list_box.clone();
+        let scrolled = scrolled.clone();
+        let current_results = Rc::clone(&current_results);
+        let inline_script = Rc::clone(&inline_script);
+        let inline_generation = Rc::clone(&inline_generation);
+        glib::timeout_add_local(Duration::from_millis(50), move || {
+            for (generation, title, result) in inline_rx.try_iter() {
+                if inline_generation.get() != generation || inline_script.borrow().is_none() {
+                    continue;
+                }
+                match result {
+                    Ok(lines) => {
+                        let items = copy_items(&title, lines);
+                        populate_list(&list_box, &items);
+                        *current_results.borrow_mut() = items;
+                        scrolled.set_visible(!current_results.borrow().is_empty());
+                    }
+                    Err(error) => {
+                        eprintln!("noir-launcher: {error}");
+                        populate_list(&list_box, &[]);
+                        current_results.borrow_mut().clear();
+                        scrolled.set_visible(false);
+                    }
+                }
+            }
+            glib::ControlFlow::Continue
+        });
+    }
+
     // Development aid for screenshot checks: start with a query already typed.
     if let Ok(query) = env::var("NOIR_LAUNCHER_QUERY") {
         entry.set_text(&query);
@@ -324,6 +425,8 @@ fn build_window(
     let activate_selected = {
         let current_results = Rc::clone(&current_results);
         let active_submenu = Rc::clone(&active_submenu);
+        let inline_script = Rc::clone(&inline_script);
+        let inline_generation = Rc::clone(&inline_generation);
         let list_box = list_box.clone();
         let entry = entry.clone();
         let window = window.downgrade();
@@ -345,6 +448,21 @@ fn build_window(
                 refresh_list("", true);
                 entry.grab_focus();
                 return;
+            }
+
+            if let EntryKind::Script { path, output, .. } = &item.kind {
+                if *output {
+                    *active_submenu.borrow_mut() = None;
+                    *inline_script.borrow_mut() = Some(InlineScript {
+                        title: item.title.clone(),
+                        path: path.clone(),
+                    });
+                    inline_generation.set(inline_generation.get().wrapping_add(1));
+                    entry.set_text("");
+                    refresh_list("", false);
+                    entry.grab_focus();
+                    return;
+                }
             }
 
             if let Some(window) = window.upgrade() {
@@ -379,6 +497,8 @@ fn build_window(
         let list_box = list_box.clone();
         let entry = entry.clone();
         let active_submenu = Rc::clone(&active_submenu);
+        let inline_script = Rc::clone(&inline_script);
+        let exit_modes = Rc::clone(&exit_modes);
         let scrolled = scrolled.clone();
         let refresh_list = Rc::clone(&refresh_list);
         let activate_selected = Rc::clone(&activate_selected);
@@ -387,8 +507,8 @@ fn build_window(
             let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
             match key {
                 gdk::Key::Escape => {
-                    if active_submenu.borrow().is_some() {
-                        *active_submenu.borrow_mut() = None;
+                    if active_submenu.borrow().is_some() || inline_script.borrow().is_some() {
+                        exit_modes();
                         entry.set_text("");
                         refresh_list("", false);
                     } else if let Some(window) = window.upgrade() {
@@ -397,9 +517,11 @@ fn build_window(
                     glib::Propagation::Stop
                 }
                 gdk::Key::BackSpace
-                    if entry.text().is_empty() && active_submenu.borrow().is_some() =>
+                    if entry.text().is_empty()
+                        && (active_submenu.borrow().is_some()
+                            || inline_script.borrow().is_some()) =>
                 {
-                    *active_submenu.borrow_mut() = None;
+                    exit_modes();
                     refresh_list("", false);
                     glib::Propagation::Stop
                 }
@@ -408,7 +530,11 @@ fn build_window(
                     glib::Propagation::Stop
                 }
                 gdk::Key::Down | gdk::Key::Tab => {
-                    if !scrolled.is_visible() {
+                    if inline_script.borrow().is_some() {
+                        if scrolled.is_visible() {
+                            move_selection(&list_box, 1);
+                        }
+                    } else if !scrolled.is_visible() {
                         refresh_list(&entry.text(), true);
                     } else {
                         move_selection(&list_box, 1);
@@ -420,7 +546,11 @@ fn build_window(
                     glib::Propagation::Stop
                 }
                 gdk::Key::j | gdk::Key::n if ctrl => {
-                    if !scrolled.is_visible() {
+                    if inline_script.borrow().is_some() {
+                        if scrolled.is_visible() {
+                            move_selection(&list_box, 1);
+                        }
+                    } else if !scrolled.is_visible() {
                         refresh_list(&entry.text(), true);
                     } else {
                         move_selection(&list_box, 1);
@@ -460,7 +590,7 @@ fn build_window(
 
     let reindex_pending = Rc::new(Cell::new(false));
     window.connect_hide(move |window| {
-        *active_submenu.borrow_mut() = None;
+        exit_modes();
         entry.set_text("");
         refresh_list("", false);
         if log {
@@ -691,6 +821,21 @@ mod tests {
     fn background_request_never_toggles_the_window() {
         let request = command_line("noir-launcher", &["--background"], &[]);
         assert!(request.background);
+    }
+
+    #[test]
+    fn inline_lines_become_copy_rows_for_the_script() {
+        let items = copy_items("Translate", vec!["hola".to_string(), "mundo".to_string()]);
+        assert_eq!(items.len(), 2);
+        assert_eq!(
+            items[0].kind,
+            EntryKind::Copy {
+                text: "hola".to_string()
+            }
+        );
+        assert_eq!(items[0].title, "hola");
+        assert_eq!(items[0].subtitle, "Translate");
+        assert!(items[0].keywords.is_empty());
     }
 
     #[test]
