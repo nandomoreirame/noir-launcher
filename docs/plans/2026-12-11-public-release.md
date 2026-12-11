@@ -5,7 +5,8 @@
 **Goal:** Make the repository ready to go public: license, README, security note, CI, dependency updates, a clean history audit and a trial log.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** 1f46592edafe351881537a2c8de2529fa389dea5
+**Status:** in progress
 **Total Tasks:** 7
 
 ## Read first
@@ -134,3 +135,9 @@ Note: install `cargo-audit` with `cargo install cargo-audit` if it is missing. C
 **Touches:** `docs/TRIAL.md (new)`, `docs/MVP-SCOPE.md`
 **Done when:** `grep -c 'TRIAL.md' docs/MVP-SCOPE.md` prints `1` or more
 **Refactor:** none
+
+## Implementation status
+
+Tasks 1 through 5 and 7 are complete. The local workflow checks and all 30 tests pass. The first GitHub Actions run is pending. The trial log is ready for real daily entries.
+
+Task 6 remains open. RustSec and the secret scans reported no findings. The current roadmap documents are in English. Earlier commits retain Portuguese roadmap prose and a direct author or committer email. The repository remains private. Enable GitHub private vulnerability reporting after publication so the reporting link can accept submissions.
