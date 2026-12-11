@@ -313,4 +313,53 @@ echo 'hello'
             None
         );
     }
+
+    #[test]
+    fn indexes_valid_metadata_with_unknown_fields() {
+        let temp = TempDir::new();
+        let script = "# @launcher.title Example\n# @launcher.foo ignored\n";
+        fs::write(temp.0.join("example"), script).unwrap();
+        let scripts = scan_scripts(std::slice::from_ref(&temp.0));
+        assert_eq!(scripts.len(), 1);
+        assert_eq!(scripts[0].title, "Example");
+    }
+
+    #[test]
+    fn parses_keywords_with_or_without_brackets() {
+        for keywords in [r#"["one", "two"]"#, r#""one", "two""#] {
+            let script = format!("# @launcher.title Example\n# @launcher.keywords {keywords}\n");
+            let metadata = parse_script_metadata(Path::new("example"), &script).unwrap();
+            assert_eq!(metadata.keywords, ["one", "two"]);
+        }
+    }
+
+    #[test]
+    fn defaults_terminal_to_false() {
+        for terminal in [
+            "",
+            "# @launcher.terminal false\n",
+            "# @launcher.terminal False\n",
+        ] {
+            let script = format!("# @launcher.title Example\n{terminal}");
+            let metadata = parse_script_metadata(Path::new("example"), &script).unwrap();
+            assert!(!metadata.terminal);
+        }
+    }
+
+    #[test]
+    fn ignores_headers_beyond_line_forty() {
+        let script = format!("{}# @launcher.title Example\n", "# Padding\n".repeat(40));
+        assert!(parse_script_metadata(Path::new("example"), &script).is_none());
+    }
+
+    #[test]
+    fn skips_non_utf8_files() {
+        let temp = TempDir::new();
+        fs::write(temp.0.join("invalid"), b"# @launcher.title Invalid\n\xff").unwrap();
+        fs::write(temp.0.join("valid"), SCRIPT).unwrap();
+
+        let scripts = scan_scripts(std::slice::from_ref(&temp.0));
+        assert_eq!(scripts.len(), 1);
+        assert_eq!(scripts[0].title, "Test Script");
+    }
 }
