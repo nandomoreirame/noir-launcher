@@ -57,6 +57,8 @@ To make the first key press instant, start the resident process at login with th
 
 Type to search. Press Enter to open the selected item. Press Esc to close.
 
+Run `noir-launcher --emoji` (or `sh scripts/toggle.sh --emoji`, installed as `noir-launcher-toggle --emoji`) to open with the emoji picker started: the input shows `:` so typing filters emojis and Enter copies the glyph. Bind it to a second shortcut, for example `Mod+Ctrl+E`, for an emoji-only key.
+
 ### Scripts
 
 Add a header comment near the top of a script, within its first 40 lines:
@@ -77,6 +79,9 @@ Add a header comment near the top of a script, within its first 40 lines:
 | `category` | no | `Install`, `Webapps`, `System` or `Scripts` (the default). |
 | `keywords` | no | Extra words that match a search. |
 | `terminal` | no | `true` runs the script in a terminal. |
+| `output` | no | `true` answers inline: typing runs the script and lists stdout lines as copyable rows. |
+
+An output script answers inline instead of launching once. With `# @launcher.output true`, pressing Enter on the script opens a prompt with the script title in the badge; typing runs the script with the typed text as its argument after a short pause, and every non-empty stdout line becomes a row. Press Enter on a row to copy it, Esc to leave the prompt. A translator script is the canonical example: it queries an API with the typed phrase and prints the translation, so the launcher lists it for copying.
 
 The script file must be executable. By default the launcher reads `~/.dotfiles/bin/sys`, `~/.dotfiles/bin/utils` and `~/.dotfiles/configs/launcher/scripts`. Set `NOIR_LAUNCHER_SCRIPT_DIRS` to a colon-separated list of directories to read others instead.
 
