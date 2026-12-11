@@ -234,4 +234,26 @@ mod tests {
         assert_eq!(evaluate("10 / 0"), None);
         assert_eq!(evaluate("2 + "), None);
     }
+
+    #[test]
+    fn evaluates_calculator_acceptance_examples() {
+        for (input, expected) in [
+            ("2+2*10", "22"),
+            ("(1+2)*3", "9"),
+            ("-5+2", "-3"),
+            ("2^10", "1024"),
+            ("7%3", "1"),
+            ("1/3", "0.333333"),
+            ("=2048", "2048"),
+        ] {
+            assert_eq!(evaluate(input).as_deref(), Some(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_and_non_finite_expressions() {
+        for input in ["10/0", "0/0", "2+", "*3", "(1+2", "1+2)", "10^400"] {
+            assert_eq!(evaluate(input), None, "{input}");
+        }
+    }
 }
