@@ -1,0 +1,93 @@
+window {
+  background-color: transparent;
+}
+
+.launcher-box {
+  background-color: #0B0B0C;
+  border: 3px solid #F5A623;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.submenu-badge {
+  color: #F5A623;
+  background-color: #18181B;
+  border: 1px solid #222226;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+entry.search-input {
+  background: transparent;
+  background-color: transparent;
+  color: #F4F4F5;
+  caret-color: #F5A623;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  min-height: 32px;
+  padding: 2px 0;
+}
+
+entry.search-input text {
+  background: transparent;
+}
+
+entry.search-input placeholder {
+  color: #6B6B74;
+}
+
+.results-scroll {
+  background: transparent;
+  margin-top: 8px;
+  border-top: 1px solid #222226;
+  padding-top: 6px;
+}
+
+list.results-list {
+  background: transparent;
+}
+
+list.results-list row.result-row {
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 2px 0;
+}
+
+list.results-list row.result-row:selected {
+  background-color: #18181B;
+}
+
+.row-title {
+  color: #F4F4F5;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+list.results-list row.result-row:selected .row-title {
+  color: #F5A623;
+}
+
+.row-subtitle {
+  color: #A1A1AA;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+}
+
+.row-badge {
+  color: #A1A1AA;
+  background-color: #121214;
+  border: 1px solid #222226;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: "Inter", sans-serif;
+  font-size: 11px;
+}

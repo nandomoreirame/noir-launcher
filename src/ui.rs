@@ -1,0 +1,366 @@
+use std::cell::RefCell;
+use std::env;
+use std::rc::Rc;
+use std::time::Instant;
+
+use gtk4::gdk;
+use gtk4::glib;
+use gtk4::prelude::*;
+use gtk4::{
+    Application, ApplicationWindow, Box as GtkBox, CssProvider, Entry, EventControllerKey, Label,
+    ListBox, ListBoxRow, Orientation, PolicyType, ScrolledWindow, SelectionMode,
+};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+
+use crate::desktop::load_desktop_apps;
+use crate::exec::execute_item;
+use crate::scripts::load_scripts;
+use crate::search::{filter_by_category, rank_items, EntryKind, SearchItem};
+
+const MAX_VISIBLE_RESULTS: usize = 8;
+
+/// Builds the full index of submenus, desktop apps, and annotated dotfiles scripts.
+fn build_catalog() -> Vec<SearchItem> {
+    let mut items = Vec::new();
+
+    for (cat, desc) in [
+        ("Apps", "Installed applications"),
+        ("Scripts", "Scripts from ~/.dotfiles"),
+        ("Install", "Install programs and packages"),
+        ("Webapps", "Install and manage webapps"),
+        ("System", "Maintenance, backup and cleanup"),
+    ] {
+        items.push(SearchItem {
+            title: cat.to_string(),
+            subtitle: desc.to_string(),
+            keywords: vec![cat.to_lowercase(), "menu".to_string()],
+            kind: EntryKind::Submenu {
+                category: cat.to_string(),
+            },
+        });
+    }
+
+    for script in load_scripts() {
+        items.push(SearchItem {
+            title: script.title,
+            subtitle: if script.description.is_empty() {
+                script.path.clone()
+            } else {
+                script.description
+            },
+            keywords: script.keywords,
+            kind: EntryKind::Script {
+                path: script.path,
+                category: script.category,
+                terminal: script.terminal,
+            },
+        });
+    }
+
+    for app in load_desktop_apps() {
+        items.push(SearchItem {
+            title: app.name,
+            subtitle: app.comment,
+            keywords: vec![],
+            kind: EntryKind::App {
+                exec: app.exec,
+                terminal: app.terminal,
+                icon: app.icon,
+            },
+        });
+    }
+
+    items
+}
+
+/// Launches the GTK4 layer-shell window.
+pub fn run(start_time: Instant) -> glib::ExitCode {
+    let app = Application::builder()
+        .application_id("dev.nandomoreira.noir-launcher")
+        .build();
+
+    app.connect_activate(move |app| {
+        load_css();
+
+        let catalog = Rc::new(build_catalog());
+        let active_submenu: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+        let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
+
+        let window = ApplicationWindow::builder()
+            .application(app)
+            .default_width(640)
+            .resizable(false)
+            .decorated(false)
+            .build();
+
+        window.init_layer_shell();
+        window.set_layer(Layer::Overlay);
+        window.set_keyboard_mode(KeyboardMode::Exclusive);
+        window.set_namespace("noir-launcher");
+        window.set_anchor(Edge::Top, true);
+        window.set_margin(Edge::Top, 280);
+
+        let container = GtkBox::new(Orientation::Vertical, 0);
+        container.add_css_class("launcher-box");
+
+        let input_row = GtkBox::new(Orientation::Horizontal, 4);
+        let submenu_badge = Label::new(None);
+        submenu_badge.add_css_class("submenu-badge");
+        submenu_badge.set_visible(false);
+
+        let entry = Entry::builder()
+            .placeholder_text("Search for anything...")
+            .hexpand(true)
+            .build();
+        entry.add_css_class("search-input");
+
+        input_row.append(&submenu_badge);
+        input_row.append(&entry);
+        container.append(&input_row);
+
+        let list_box = ListBox::new();
+        list_box.set_selection_mode(SelectionMode::Single);
+        list_box.add_css_class("results-list");
+
+        let scrolled = ScrolledWindow::builder()
+            .hscrollbar_policy(PolicyType::Never)
+            .vscrollbar_policy(PolicyType::Automatic)
+            .max_content_height(380)
+            .propagate_natural_height(true)
+            .child(&list_box)
+            .build();
+        scrolled.add_css_class("results-scroll");
+        scrolled.set_visible(false);
+        container.append(&scrolled);
+
+        window.set_child(Some(&container));
+
+        let refresh_list = {
+            let catalog = Rc::clone(&catalog);
+            let active_submenu = Rc::clone(&active_submenu);
+            let current_results = Rc::clone(&current_results);
+            let list_box = list_box.clone();
+            let scrolled = scrolled.clone();
+            let submenu_badge = submenu_badge.clone();
+
+            Rc::new(move |query: &str, force_show: bool| {
+                let submenu = active_submenu.borrow().clone();
+                if let Some(ref cat) = submenu {
+                    submenu_badge.set_text(cat);
+                    submenu_badge.set_visible(true);
+                } else {
+                    submenu_badge.set_visible(false);
+                }
+
+                if query.trim().is_empty() && submenu.is_none() && !force_show {
+                    scrolled.set_visible(false);
+                    current_results.borrow_mut().clear();
+                    return;
+                }
+
+                let pool = match submenu {
+                    Some(ref cat) => filter_by_category(cat, &catalog),
+                    None => (*catalog).clone(),
+                };
+
+                let ranked = rank_items(query, &pool, MAX_VISIBLE_RESULTS);
+                populate_list(&list_box, &ranked);
+                *current_results.borrow_mut() = ranked;
+                scrolled.set_visible(!current_results.borrow().is_empty());
+            })
+        };
+
+        {
+            let refresh_list = Rc::clone(&refresh_list);
+            entry.connect_changed(move |e| {
+                refresh_list(&e.text(), false);
+            });
+        }
+
+        let activate_selected = {
+            let current_results = Rc::clone(&current_results);
+            let active_submenu = Rc::clone(&active_submenu);
+            let list_box = list_box.clone();
+            let entry = entry.clone();
+            let window = window.clone();
+            let refresh_list = Rc::clone(&refresh_list);
+
+            Rc::new(move || {
+                let idx = list_box
+                    .selected_row()
+                    .map(|r| r.index() as usize)
+                    .unwrap_or(0);
+                let item = current_results.borrow().get(idx).cloned();
+                let Some(item) = item else {
+                    return;
+                };
+
+                if let EntryKind::Submenu { category } = &item.kind {
+                    *active_submenu.borrow_mut() = Some(category.clone());
+                    entry.set_text("");
+                    refresh_list("", true);
+                    entry.grab_focus();
+                    return;
+                }
+
+                if execute_item(&item) {
+                    window.close();
+                }
+            })
+        };
+
+        {
+            let activate_selected = Rc::clone(&activate_selected);
+            list_box.connect_row_activated(move |_, _| {
+                activate_selected();
+            });
+        }
+
+        let key_controller = EventControllerKey::new();
+        key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        {
+            let window = window.clone();
+            let list_box = list_box.clone();
+            let entry = entry.clone();
+            let active_submenu = Rc::clone(&active_submenu);
+            let scrolled = scrolled.clone();
+            let refresh_list = Rc::clone(&refresh_list);
+            let activate_selected = Rc::clone(&activate_selected);
+
+            key_controller.connect_key_pressed(move |_, key, _, mods| {
+                let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
+                match key {
+                    gdk::Key::Escape => {
+                        if active_submenu.borrow().is_some() {
+                            *active_submenu.borrow_mut() = None;
+                            entry.set_text("");
+                            refresh_list("", false);
+                        } else {
+                            window.close();
+                        }
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::BackSpace
+                        if entry.text().is_empty() && active_submenu.borrow().is_some() =>
+                    {
+                        *active_submenu.borrow_mut() = None;
+                        refresh_list("", false);
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::Return | gdk::Key::KP_Enter => {
+                        activate_selected();
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::Down | gdk::Key::Tab => {
+                        if !scrolled.is_visible() {
+                            refresh_list(&entry.text(), true);
+                        } else {
+                            move_selection(&list_box, 1);
+                        }
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::Up => {
+                        move_selection(&list_box, -1);
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::j | gdk::Key::n if ctrl => {
+                        if !scrolled.is_visible() {
+                            refresh_list(&entry.text(), true);
+                        } else {
+                            move_selection(&list_box, 1);
+                        }
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::k | gdk::Key::p if ctrl => {
+                        move_selection(&list_box, -1);
+                        glib::Propagation::Stop
+                    }
+                    _ => glib::Propagation::Proceed,
+                }
+            });
+        }
+        window.add_controller(key_controller);
+
+        window.present();
+        entry.grab_focus();
+
+        if env::var("NOIR_LAUNCHER_BENCH").as_deref() == Ok("1") {
+            eprintln!(
+                "noir-launcher ready in {}ms",
+                start_time.elapsed().as_millis()
+            );
+            // Benchmark mode: quit right after the first frame request so `hyperfine` can loop.
+            let window = window.clone();
+            glib::idle_add_local_once(move || window.close());
+        }
+    });
+
+    app.run()
+}
+
+fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
+    while let Some(child) = list_box.first_child() {
+        list_box.remove(&child);
+    }
+
+    for item in items {
+        let row_box = GtkBox::new(Orientation::Horizontal, 8);
+        let text_col = GtkBox::new(Orientation::Vertical, 2);
+        text_col.set_hexpand(true);
+
+        let title = Label::new(Some(&item.title));
+        title.set_xalign(0.0);
+        title.add_css_class("row-title");
+        text_col.append(&title);
+
+        if !item.subtitle.is_empty() {
+            let sub = Label::new(Some(&item.subtitle));
+            sub.set_xalign(0.0);
+            sub.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            sub.add_css_class("row-subtitle");
+            text_col.append(&sub);
+        }
+
+        let badge_text = match &item.kind {
+            EntryKind::Calc { .. } => "Calc",
+            EntryKind::App { .. } => "App",
+            EntryKind::Script { category, .. } => category.as_str(),
+            EntryKind::Submenu { .. } => "Menu",
+        };
+        let badge = Label::new(Some(badge_text));
+        badge.add_css_class("row-badge");
+        badge.set_valign(gtk4::Align::Center);
+
+        row_box.append(&text_col);
+        row_box.append(&badge);
+
+        let row = ListBoxRow::new();
+        row.set_child(Some(&row_box));
+        row.add_css_class("result-row");
+        list_box.append(&row);
+    }
+
+    if let Some(first) = list_box.row_at_index(0) {
+        list_box.select_row(Some(&first));
+    }
+}
+
+fn move_selection(list_box: &ListBox, delta: i32) {
+    let current = list_box.selected_row().map(|r| r.index()).unwrap_or(0);
+    let next = (current + delta).max(0);
+    if let Some(row) = list_box.row_at_index(next) {
+        list_box.select_row(Some(&row));
+    }
+}
+
+fn load_css() {
+    let provider = CssProvider::new();
+    provider.load_from_data(include_str!("style.css"));
+    if let Some(display) = gdk::Display::default() {
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
