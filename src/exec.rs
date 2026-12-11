@@ -1,5 +1,5 @@
 use std::env;
-use std::io::Write;
+use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
 use crate::search::{EntryKind, SearchItem};
@@ -11,7 +11,9 @@ use crate::search::{EntryKind, SearchItem};
 pub fn execute_item(item: &SearchItem) -> bool {
     match &item.kind {
         EntryKind::Calc { result, .. } => {
-            copy_to_clipboard(result);
+            if let Err(error) = copy_to_clipboard(result) {
+                eprintln!("{}", copy_error_message(&error));
+            }
             true
         }
         EntryKind::App { exec, terminal, .. } => {
@@ -27,19 +29,27 @@ pub fn execute_item(item: &SearchItem) -> bool {
     }
 }
 
-fn copy_to_clipboard(text: &str) {
-    if let Ok(mut child) = Command::new("wl-copy")
+fn copy_to_clipboard(text: &str) -> io::Result<()> {
+    let mut child = Command::new("wl-copy")
         .arg("-n")
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
-    {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(text.as_bytes());
-        }
-        let _ = child.wait();
+        .spawn()?;
+    let write_result = child
+        .stdin
+        .take()
+        .expect("wl-copy stdin is piped")
+        .write_all(text.as_bytes());
+    let status = child.wait()?;
+    if !status.success() {
+        return Err(io::Error::other(format!("wl-copy exited with {status}")));
     }
+    write_result
+}
+
+fn copy_error_message(error: &io::Error) -> String {
+    format!("noir-launcher: could not copy calculator result: {error}")
 }
 
 fn spawn_command(cmd: &str, terminal: bool) {
@@ -71,4 +81,18 @@ fn spawn_command(cmd: &str, terminal: bool) {
 
 fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_error_message_includes_the_failure_reason() {
+        let error = io::Error::new(io::ErrorKind::NotFound, "wl-copy not found");
+        assert_eq!(
+            copy_error_message(&error),
+            "noir-launcher: could not copy calculator result: wl-copy not found"
+        );
+    }
 }
