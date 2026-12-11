@@ -1,16 +1,16 @@
 # noir-launcher
 
-A small Wayland launcher for apps, quick math and your own shell scripts.
-
-![Design reference for noir-launcher: a centered input with an amber border and a list of apps and scripts, each with an icon on the left](docs/design/paper/results.png)
-
-*Design reference drawn in Paper. The built interface is converging on it; icons on the left of each row are still being added.*
-
-**Status:** alpha. It is used daily on one setup (CachyOS with the Umbriel compositor). Other setups are untested.
+One Wayland shortcut for apps, quick math and your own dotfiles scripts.
 
 ## Why
 
-Full launchers such as Vicinae or Walker bring extension systems, clipboard history, file search and background services. Suppose you only open apps, do quick math and run a few shell scripts. Then that is a lot of surface to keep running and to trust. Minimal launchers such as Fuzzel cover apps but know nothing about your scripts. noir-launcher does those three jobs and nothing else. It reads script metadata from a comment header.
+If you open apps, do quick math and run shell scripts throughout the day, Vicinae adds extensions and background features to maintain and trust. A lighter launcher such as Fuzzel opens apps. Calculations and custom scripts still take a trip to the terminal. noir-launcher combines these three jobs and reads script metadata from header comments.
+
+![Design reference for noir-launcher showing a centered search box with an amber border and a list of apps and scripts](docs/design/paper/results.png)
+
+*Paper design reference with planned result icons.*
+
+**Status:** alpha. The supported setup is CachyOS with Umbriel. The niri shortcut example is for users with a compatible layer-shell session.
 
 ## Features
 
@@ -25,8 +25,9 @@ Full launchers such as Vicinae or Walker bring extension systems, clipboard hist
 Requirements:
 
 - A Wayland compositor that supports the layer-shell protocol.
-- A Rust toolchain (built with 1.96).
-- `gtk4`, `gtk4-layer-shell` and `wl-clipboard` (on Arch: `sudo pacman -S gtk4 gtk4-layer-shell wl-clipboard`).
+- A Rust toolchain (tested with 1.96).
+- On Arch or CachyOS, install `base-devel`, `gtk4`, `gtk4-layer-shell` and `wl-clipboard`.
+- The shortcut also uses `gdbus`. App and script launching uses `setsid`. Both are available on the supported setup.
 
 ```sh
 git clone https://github.com/nandomoreirame/noir-launcher.git
@@ -39,10 +40,18 @@ The last command starts the resident process and shows the window. Run it again 
 
 ## Usage
 
-Bind a shortcut to `scripts/toggle.sh`. It asks the running process to toggle its window over D-Bus, and starts `target/release/noir-launcher` when no process is running. For Umbriel, in your config:
+Bind a shortcut to `scripts/toggle.sh`. It toggles the resident window over D-Bus or starts the release binary. Replace the example path with the location of your checkout.
+
+For Umbriel, add this binding to `[keybinds]`:
 
 ```toml
 "Mod+D" = { action = "spawn sh /path/to/noir-launcher/scripts/toggle.sh", repeat = false }
+```
+
+For niri, add this binding inside `binds { ... }`:
+
+```kdl
+Mod+D repeat=false { spawn "sh" "/path/to/noir-launcher/scripts/toggle.sh"; }
 ```
 
 Type to search. Press Enter to open the selected item. Press Esc to close.
