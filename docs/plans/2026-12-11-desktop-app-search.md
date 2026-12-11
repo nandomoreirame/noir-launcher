@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Base:** a546b7d
 **Kind:** feature
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 2
 
 ## Read first
@@ -63,3 +63,17 @@
 **Touches:** `src/desktop.rs`, `src/ui.rs`
 **Done when:** `cargo test` prints `test result: ok` and includes the new parse test
 **Refactor:** remove the empty `keywords: vec![]` literal in `build_catalog`
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** a546b7d..e3f8150
+**Reviewer:** Gemini CLI (fresh session)
+**Gates:** PASS
+- `cargo fmt --check && cargo clippy -- -D warnings && cargo test`: 14 passed, 0 failed
+- `cargo test application_dirs`: 3 passed, 0 failed
+- `check_test_tamper.py --base 94ef53d`: `OK no test weakened`
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| — | — | No findings | — |

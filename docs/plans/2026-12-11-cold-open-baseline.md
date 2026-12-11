@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Base:** e3f8150
 **Kind:** feature
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 2
 
 ## Read first
@@ -66,3 +66,17 @@ Note: the script needs `hyperfine` and a Wayland session. It exits with a clear 
 **Refactor:** none
 
 Note: if cairo is accepted, set `GSK_RENDERER` in `main()` before GTK starts only when the variable is not already set. Do not apply it before the maintainer confirms the look.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** e3f8150..3f316d7
+**Reviewer:** Gemini CLI (fresh session)
+**Gates:** PASS
+- `sh scripts/bench-cold-open.sh`: PASS (cold 193.8 ms, binary first frame 66.5 ms, D-Bus shortcut first frame 27.4 ms; a first run timed out on `first-presented` before passing on re-run)
+- `grep -c "H3" docs/MVP-SCOPE.md`: 1 (H3 confirmed at 32.1 ms)
+- `check_test_tamper.py --base 94ef53d`: `OK no test weakened`
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| — | — | No findings | — |

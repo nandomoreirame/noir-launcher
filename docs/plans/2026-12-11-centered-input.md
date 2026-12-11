@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Base:** 1c71bd8
 **Kind:** feature
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 2
 
 ## Read first
@@ -63,3 +63,17 @@ Note: no unit test, because the behavior is GTK glue. If `is-active` never fires
 **Refactor:** none
 
 Note: tick only the boxes you verified. If one fails, write the failure under "Open Questions" in the PRD and stop.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 1c71bd8..a546b7d
+**Reviewer:** Gemini CLI (fresh session)
+**Gates:** PASS
+- `cargo fmt --check && cargo clippy -- -D warnings && cargo test`: 14 passed, 0 failed
+- `grep -c "\[x\]" docs/PRD.md`: 6
+- `check_test_tamper.py --base 94ef53d`: `OK no test weakened`
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| — | — | No findings | — |

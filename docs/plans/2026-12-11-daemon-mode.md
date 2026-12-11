@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Base:** 94ef53d
 **Kind:** feature
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 3
 
 ## Read first
@@ -97,3 +97,18 @@ Steps:
 **Refactor:** none
 
 Note: the manual check is to create a test `.desktop` file in `~/.local/share/applications`, toggle twice, and find it by name. Remove the file afterward. Log `reindexed N entries` in log mode so the check can be read from stderr.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 94ef53d..1c71bd8
+**Reviewer:** Gemini CLI (fresh session)
+**Gates:** PASS
+- `cargo fmt --check && cargo clippy -- -D warnings && cargo test`: 14 passed, 0 failed
+- `sh scripts/daemon-smoke.sh`: `daemon-smoke: PASS`
+- `NOIR_LAUNCHER_BENCH=1 ./target/release/noir-launcher`: exit 0 (`noir-launcher ready in 143ms`)
+- `check_test_tamper.py --base 94ef53d`: `OK no test weakened`
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| — | — | No findings | — |
