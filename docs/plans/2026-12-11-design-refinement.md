@@ -5,7 +5,8 @@
 **Goal:** Make the built launcher match the Paper screens, with an icon on the left of every row, and replace the draft design document with one extracted from the real UI.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** cb9ca4d03fef9ee9cca6a1ff8ecb259927676383
+**Status:** done
 **Total Tasks:** 7
 
 ## Read first
@@ -145,3 +146,13 @@ Note: take the screenshots with `grim` (a region around the box) or the Umbriel 
 **Touches:** `docs/DESIGN.md`, `docs/design/styleguide.md`, `docs/PRD.md`
 **Done when:** `grep -c 'status: final' docs/DESIGN.md` prints `1`
 **Refactor:** none
+
+## Verification
+
+- `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` passed: 44 tests. `npx @google/design.md lint docs/DESIGN.md` reported 0 errors. `check_test_tamper.py` printed `OK no test weakened`.
+- Red evidence: `cargo test glyph` failed to compile before `glyph_for` and `Glyph` existed; `cargo test calculator_row` failed with `left: "= 22"`, `right: "22"` before the title became the result. The tests for `classify_icon` came from the first session and passed on arrival.
+- Task 6 comparison used a private launcher instance with `NOIR_LAUNCHER_QUERY` and `grim`, against `docs/design/paper/`. Box heights at 1x match the Paper layout: empty 68.2 px (Paper 68), calculator 116.7 px (117), eight rows 411.4 px (411). The row inset is 13.6 px (14). The placeholder color measured 154,154,163 against `#A1A1AA`.
+- Fixes made during the comparison: input height 40 px, list padding, an 8 px bottom offset that GTK adds under the list, an 18 px horizontal box padding that gives the 14 px inset, the calculator row copy (`22` and `2+2*10`), and the placeholder opacity.
+- Differences left, with the reason: the Paper placeholder starts 10 px after the caret, while GTK draws it at the caret; the Paper list shows six rows and the real list shows eight, because the real catalog is larger; icons and subtitles differ because Paper used illustrative apps.
+- Cold-open budget: the largest increase over the baseline was 2.6 ms (see `docs/MVP-SCOPE.md`). The first keystroke after the daemon starts pays about 79 ms for the first icon lookups.
+- `NOIR_LAUNCHER_QUERY=<text>` is a development aid that starts the window with a query typed. The screenshot check needs it because no key injection tool is installed.
