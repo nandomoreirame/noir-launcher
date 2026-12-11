@@ -5,7 +5,8 @@
 **Goal:** Prove the calculator meets F3 on every edge case and report a failed copy on stderr.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Status:** todo
+**Base:** c66b0691cbad400f0aac9d4a1db6b34cb40fffee
+**Status:** in progress
 **Total Tasks:** 2
 
 ## Read first
