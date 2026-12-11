@@ -169,6 +169,7 @@ The author, on CachyOS with Umbriel (niri). Every scope decision serves this set
 ### Milestones
 
 - [x] **M1:** cold open measured with `hyperfine` and recorded here. 2026-12-11, release build, 20 runs, 3 warmup, `NOIR_LAUNCHER_BENCH=1`: median 261 ms (min 198, max 311). Time to first window 135 to 205 ms (about 65 ms GTK init, 4 ms catalog, 60 ms layer-shell present). Above the 150 ms kill threshold: H1 refuted for now; next try `ApplicationFlags::NON_UNIQUE`, then daemon mode (F6).
+  - Resident activation on 2026-12-11 (Umbriel, release, `hyperfine` 1.20.0, 20 runs, 3 warmups): 46.6 ms median for a second binary invocation and 8.8 ms median for a direct `gdbus` activation. These are command wall times. Keep the existing shortcut command (`target/release/noir-launcher`).
 - [ ] **M2:** shortcut bound in niri and 10 daily scripts annotated
 - [ ] **M3:** 14-day trial completed
 

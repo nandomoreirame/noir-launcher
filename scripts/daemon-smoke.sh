@@ -1,0 +1,74 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    echo "Usage: sh scripts/daemon-smoke.sh"
+    echo "Check resident toggling with a release build in a Wayland session."
+}
+
+case "${1-}" in
+    -h|--help) usage; exit 0 ;;
+esac
+if [ "$#" -ne 0 ]; then
+    usage >&2
+    exit 2
+fi
+
+cd "$(dirname "$0")/.."
+if [ ! -x target/release/noir-launcher ]; then
+    echo "daemon-smoke: run cargo build --release first" >&2
+    exit 1
+fi
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    echo "daemon-smoke: a Wayland session is required" >&2
+    exit 1
+fi
+
+# Give the test its own application ID registration.
+exec dbus-run-session -- sh -eu <<'SMOKE'
+log=$(mktemp)
+daemon=
+cleanup() {
+    if [ -n "$daemon" ]; then
+        kill "$daemon" 2>/dev/null || :
+        wait "$daemon" 2>/dev/null || :
+    fi
+    rm -f "$log"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+fail() {
+    cat "$log" >&2
+    echo "daemon-smoke: FAIL ($1)" >&2
+    exit 1
+}
+
+wait_for_events() {
+    attempts=0
+    while [ "$attempts" -lt 100 ]; do
+        kill -0 "$daemon" 2>/dev/null || fail "daemon exited"
+        if [ "$(grep -E '^(shown|hidden)$' "$log" || :)" = "$1" ]; then
+            return
+        fi
+        attempts=$((attempts + 1))
+        sleep 0.05
+    done
+    fail "timed out waiting for visibility changes"
+}
+
+unset NOIR_LAUNCHER_BENCH
+export GDK_BACKEND=wayland
+NOIR_LAUNCHER_LOG=1 ./target/release/noir-launcher 2>"$log" &
+daemon=$!
+wait_for_events 'shown'
+timeout 5 ./target/release/noir-launcher || fail "second invocation did not exit"
+wait_for_events 'shown
+hidden'
+timeout 5 ./target/release/noir-launcher || fail "third invocation did not exit"
+wait_for_events 'shown
+hidden
+shown'
+echo "daemon-smoke: PASS"
+SMOKE

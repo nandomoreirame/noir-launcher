@@ -4,6 +4,7 @@ mod exec;
 mod scripts;
 mod search;
 mod ui;
+mod visibility;
 
 use std::time::Instant;
 
