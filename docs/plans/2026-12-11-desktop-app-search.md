@@ -2,8 +2,9 @@
 
 **Goal:** Index apps from every XDG data directory and match them by name, generic name and keywords.
 **Origin:** /dev plan (2026-12-11)
+**Base:** a546b7d
 **Kind:** feature
-**Status:** todo
+**Status:** in progress
 **Total Tasks:** 2
 
 ## Read first
