@@ -181,7 +181,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
     window.set_layer(Layer::Overlay);
     // Exclusive keyboard focus blocks focus-loss notifications on Umbriel.
     window.set_keyboard_mode(KeyboardMode::OnDemand);
-    window.set_namespace("noir-launcher");
+    window.set_namespace(Some("noir-launcher"));
     window.set_anchor(Edge::Top, true);
     window.set_margin(Edge::Top, 280);
 
