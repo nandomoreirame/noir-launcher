@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** cb9ca4d03fef9ee9cca6a1ff8ecb259927676383
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 7
 
 ## Read first
@@ -156,3 +156,14 @@ Note: take the screenshots with `grim` (a region around the box) or the Umbriel 
 - Differences left, with the reason: the Paper placeholder starts 10 px after the caret, while GTK draws it at the caret; the Paper list shows six rows and the real list shows eight, because the real catalog is larger; icons and subtitles differ because Paper used illustrative apps.
 - Cold-open budget: the largest increase over the baseline was 2.6 ms (see `docs/MVP-SCOPE.md`). The first keystroke after the daemon starts pays about 79 ms for the first icon lookups.
 - `NOIR_LAUNCHER_QUERY=<text>` is a development aid that starts the window with a query typed. The screenshot check needs it because no key injection tool is installed.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** cb9ca4d03fef9ee9cca6a1ff8ecb259927676383..36d108f
+**Reviewer:** Antigravity independent review
+**Gates:** PASS, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (49 passed), `cargo test icons` (3 passed), `cargo test glyph` (1 passed), `cargo build --release`, `npx @google/design.md lint docs/DESIGN.md` (0 errors), `check_test_tamper.py` (OK), live screenshots (`empty`, `2+2*10`, `co`) verified
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| - | - | None | - |
