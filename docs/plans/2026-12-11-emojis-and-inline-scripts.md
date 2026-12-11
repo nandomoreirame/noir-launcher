@@ -5,7 +5,7 @@
 **Goal:** Add an embedded `:` / `--emoji` emoji picker and `# @launcher.output true` inline script mode (validated with a dotfiles Google Translate script), with Enter copying the chosen result to the clipboard.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
-**Base:** afc1be7
+**Base:** 68af294
 **Status:** todo
 **Total Tasks:** 6
 
