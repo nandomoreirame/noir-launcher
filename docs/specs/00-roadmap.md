@@ -19,55 +19,55 @@ source_docs:
 The author needs a fast launcher for apps, quick math and dotfiles scripts, but Vicinae carries an extension ecosystem and a daemon that go unused. noir-launcher is one small Rust binary (GTK4 and `gtk4-layer-shell`) that opens a centered input on niri, searches `.desktop` apps, evaluates math inline and runs scripts annotated with `# @launcher.*` headers. The MVP hypothesis: a small purpose-built binary replaces Vicinae for these three jobs, opening in under 50 ms. The POC already covers F1 to F4 in raw form, so the early sprints harden and measure instead of building from scratch.
 
 <!-- roadmap:progress:start -->
-## Progresso e prazo
+## Progress and forecast
 
-Atualizado em 11/12/2026 por `/roadmap`. Não edite entre os marcadores: o próximo `/roadmap` reescreve este bloco.
+`/roadmap` updated this section on 11/12/2026. The command replaces content between the markers.
 
-### Velocidade medida
+### Measured velocity
 
-| Janela | Planos fechados | Pontos de esforço | Pontos por dia corrido | Commits | Dias com commit | Linhas de código |
+| Window | Completed plans | Effort points | Points per calendar day | Commits | Days with commits | Lines of code |
 |---|---|---|---|---|---|---|
-| 7 dias | 4 | 4 | 0.57 | 22 | 1 | 2145 |
-| 14 dias | 4 | 4 | 0.29 | 22 | 1 | 2145 |
-| 28 dias | 4 | 4 | 0.14 | 22 | 1 | 2145 |
+| 7 days | 4 | 4 | 0.57 | 22 | 1 | 2145 |
+| 14 days | 4 | 4 | 0.29 | 22 | 1 | 2145 |
+| 28 days | 4 | 4 | 0.14 | 22 | 1 | 2145 |
 | Total | 4 | 4 | 4.00 | 22 | 1 | 2145 |
 
-Velocidade realista: **0.29 pontos de esforço por dia corrido** (faixa de 0.14 a 4.00). Mede planos com `Status: done` ou `reviewed`; o esforço de cada um vem da coluna `Pontos`.
+Estimated velocity is **0.29 effort points per calendar day** (range 0.14 to 4.00). The estimate uses plans with `Status: done` or `reviewed` and effort from the `Points` column.
 
-### Por app
+### By feature
 
-| App | Progresso | Pronto (pts) | Falta (pts) | Entrega estimada | Faixa |
+| Feature | Progress | Completed (pts) | Remaining (pts) | Estimated delivery | Range |
 |---|---|---|---|---|---|
-| Cold | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 16/12/2026 | 12/12/2026 a 20/12/2026 |
-| Centered | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/12/2026 | 12/12/2026 a 29/12/2026 |
-| Desktop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 25/12/2026 | 12/12/2026 a 07/01/2027 |
-| Inline | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 02/01/2027 | 13/12/2026 a 24/01/2027 |
-| Dotfiles | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 07/01/2027 | 13/12/2026 a 02/02/2027 |
-| Backdrop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 11/01/2027 | 14/12/2026 a 11/02/2027 |
-| Category | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 15/01/2027 | 14/12/2026 a 19/02/2027 |
-| Daemon | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/12/2026 | 13/12/2026 a 15/01/2027 |
-| Design | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/01/2027 | 14/12/2026 a 28/02/2027 |
-| Public | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 24/01/2027 | 15/12/2026 a 09/03/2027 |
-| Usage | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/01/2027 | 15/12/2026 a 18/03/2027 |
-| **Total** | `░░░░░░░░░░░░░░░░░░░░` **0%** | 0 | 11 | **29/01/2027** | 15/12/2026 a 18/03/2027 |
+| Cold | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 16/12/2026 | 12/12/2026 to 20/12/2026 |
+| Centered | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/12/2026 | 12/12/2026 to 29/12/2026 |
+| Desktop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 25/12/2026 | 12/12/2026 to 07/01/2027 |
+| Inline | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 02/01/2027 | 13/12/2026 to 24/01/2027 |
+| Dotfiles | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 07/01/2027 | 13/12/2026 to 02/02/2027 |
+| Backdrop | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 11/01/2027 | 14/12/2026 to 11/02/2027 |
+| Category | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 15/01/2027 | 14/12/2026 to 19/02/2027 |
+| Daemon | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/12/2026 | 13/12/2026 to 15/01/2027 |
+| Design | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 20/01/2027 | 14/12/2026 to 28/02/2027 |
+| Public | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 24/01/2027 | 15/12/2026 to 09/03/2027 |
+| Usage | `░░░░░░░░░░░░░░░░░░░░` 0% | 0 | 1 | 29/01/2027 | 15/12/2026 to 18/03/2027 |
+| **Total** | `░░░░░░░░░░░░░░░░░░░░` **0%** | 0 | 11 | **29/01/2027** | 15/12/2026 to 18/03/2027 |
 
-### Como ler
+### Reading the forecast
 
-- Pontos medem esforço, não tempo. O prazo em dias vem da data: pontos restantes, mais a folga, divididos pela velocidade em pontos por dia.
-- A entrega de cada app é a data em que a última linha dele termina, seguindo a coluna `Order` do Feature Index.
-- A faixa vai do cenário otimista (maior velocidade medida) ao pessimista (menor).
-- O esforço pronto é a linha de base (`progress_baseline`) mais as linhas de `completed_features`.
-- As datas incluem folga de 25% sobre o esforço restante (`forecast_buffer` no front matter), para revisões, correções e deploys.
-- O histórico da velocidade e da previsão fica em [`00-roadmap-velocity.md`](00-roadmap-velocity.md).
-- A velocidade vem de planos já concluídos. Planos de banco, segurança e integração tendem a andar mais devagar que os de interface que dominam o histórico: reavalie a cada plano fechado.
+- Points measure effort. Divide the remaining points plus the buffer by velocity to estimate the number of days.
+- The delivery date for each feature follows its last row in the Feature Index `Order` column.
+- The range uses the highest measured velocity for the earliest date and the lowest for the latest date.
+- Completed effort combines `progress_baseline` with the entries in `completed_features`.
+- The `forecast_buffer` adds 25% of the remaining effort for reviews, fixes, and deployments.
+- [Velocity history](00-roadmap-velocity.md) records past measurements and forecasts.
+- Completed plans determine the velocity. Reassess the estimate after each plan, especially when the remaining work differs from the interface work in the sample.
 
-### Grafo de dependências
+### Dependency graph
 
-**Caminho crítico (1 pontos):** `cold-open-baseline`
+**Critical path (1 point)** `cold-open-baseline`
 
-**Pode começar agora:** `cold-open-baseline`, `centered-input`, `desktop-app-search`, `daemon-mode`, `inline-calculator`, `dotfiles-scripts`, `backdrop-blur`, `category-submenus`, `design-refinement`, `public-release`, `usage-ranking`
+**Ready to start** `cold-open-baseline`, `centered-input`, `desktop-app-search`, `daemon-mode`, `inline-calculator`, `dotfiles-scripts`, `backdrop-blur`, `category-submenus`, `design-refinement`, `public-release`, `usage-ranking`
 
-A coluna "Depends on" do Feature Index gera o diagrama. Linhas concluídas não aparecem.
+The Feature Index `Depends on` column supplies the graph. The graph shows remaining work.
 
 ```mermaid
 flowchart LR

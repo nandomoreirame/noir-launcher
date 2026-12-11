@@ -1,7 +1,7 @@
-# Histórico de velocidade
+# Velocity history
 
-Uma linha por dia, escrita pelo `/roadmap`. A coluna Variação compara a entrega total com a linha anterior: positivo é prazo que alargou, negativo é prazo que encurtou.
+`/roadmap` records one row per day. A positive change means the delivery date moved later. A negative change means it moved earlier.
 
-| Data | Planos fechados | Pontos prontos | Pontos restantes | Velocidade (pts/dia) | Entrega total | Variação |
+| Date | Completed plans | Completed points | Remaining points | Velocity (pts/day) | Overall delivery | Change |
 |---|---|---|---|---|---|---|
 | 11/12/2026 | 4 | 0 | 11 | 0.29 | 29/01/2027 | n/a |
