@@ -4,7 +4,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Base:** e3f8150
 **Kind:** feature
-**Status:** in progress
+**Status:** done
 **Total Tasks:** 2
 
 ## Read first
