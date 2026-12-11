@@ -544,6 +544,12 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             image.add_css_class("app-icon");
             image.set_valign(gtk4::Align::Center);
             icon_slot.set_center_widget(Some(&image));
+        } else if let EntryKind::Emoji { glyph } = &item.kind {
+            let label = Label::new(Some(glyph.as_str()));
+            label.add_css_class("emoji-glyph");
+            label.set_halign(gtk4::Align::Center);
+            label.set_valign(gtk4::Align::Center);
+            icon_slot.set_center_widget(Some(&label));
         } else if let Some(glyph) = glyph_for(&item.kind) {
             let color = if matches!(item.kind, EntryKind::Calc { .. }) {
                 GLYPH_ACCENT

@@ -109,3 +109,8 @@ list.results-list row.result-row.calc-row .row-subtitle {
   border: 1px solid #222226;
   border-radius: 6px;
 }
+
+.emoji-glyph {
+  color: #F4F4F5;
+  font-size: 20px;
+}
