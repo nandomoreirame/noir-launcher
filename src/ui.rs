@@ -16,7 +16,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::exec::execute_item;
 use crate::scripts::load_scripts;
-use crate::search::{filter_by_category, rank_items, top_level_entries, EntryKind, SearchItem};
+use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
 
 use crate::visibility::Visibility;
 
@@ -172,7 +172,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
     let scrolled = ScrolledWindow::builder()
         .hscrollbar_policy(PolicyType::Never)
         .vscrollbar_policy(PolicyType::Automatic)
-        .max_content_height(380)
+        .max_content_height(360)
         .propagate_natural_height(true)
         .child(&list_box)
         .build();
@@ -208,10 +208,7 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
 
             let catalog = catalog.borrow();
             let ranked = match submenu {
-                Some(ref cat) => {
-                    let items = filter_by_category(cat, &catalog);
-                    rank_items(query, &items, MAX_VISIBLE_RESULTS)
-                }
+                Some(ref cat) => submenu_entries(query, cat, &catalog, MAX_VISIBLE_RESULTS),
                 None if query.trim().is_empty() => top_level_entries(&catalog),
                 None => rank_items(query, &catalog, MAX_VISIBLE_RESULTS),
             };
@@ -481,6 +478,14 @@ fn move_selection(list_box: &ListBox, delta: i32) {
     let next = (current + delta).max(0);
     if let Some(row) = list_box.row_at_index(next) {
         list_box.select_row(Some(&row));
+        if let (Some(adjustment), Some(bounds)) =
+            (list_box.adjustment(), row.compute_bounds(list_box))
+        {
+            adjustment.clamp_page(
+                f64::from(bounds.y()),
+                f64::from(bounds.y() + bounds.height()),
+            );
+        }
     }
 }
 

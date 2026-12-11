@@ -95,20 +95,28 @@ pub fn rank_items(query: &str, items: &[SearchItem], limit: usize) -> Vec<Search
         });
     }
 
-    if trimmed.is_empty() {
+    rank_matches(trimmed, items, limit, results)
+}
+
+fn rank_matches(
+    query: &str,
+    items: &[SearchItem],
+    limit: usize,
+    mut results: Vec<SearchItem>,
+) -> Vec<SearchItem> {
+    if query.is_empty() {
         results.extend(items.iter().take(limit).cloned());
         return results;
     }
-
     let mut scored: Vec<(i32, &SearchItem)> = items
         .iter()
         .filter_map(|item| {
-            let title_score = fuzzy_score(trimmed, &item.title).map(|s| s + 20);
-            let sub_score = fuzzy_score(trimmed, &item.subtitle);
+            let title_score = fuzzy_score(query, &item.title).map(|s| s + 20);
+            let sub_score = fuzzy_score(query, &item.subtitle);
             let kw_score = item
                 .keywords
                 .iter()
-                .filter_map(|kw| fuzzy_score(trimmed, kw))
+                .filter_map(|kw| fuzzy_score(query, kw))
                 .max();
             let best = [title_score, sub_score, kw_score]
                 .into_iter()
@@ -152,9 +160,82 @@ pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchIte
         .collect()
 }
 
+/// Lists all category items when browsing and ranks only those items for a query.
+pub fn submenu_entries(
+    query: &str,
+    category: &str,
+    catalog: &[SearchItem],
+    limit: usize,
+) -> Vec<SearchItem> {
+    let items = filter_by_category(category, catalog);
+    let query = query.trim();
+    if query.is_empty() {
+        items
+    } else {
+        rank_matches(query, &items, limit, Vec::new())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn app(title: &str) -> SearchItem {
+        SearchItem {
+            title: title.into(),
+            subtitle: String::new(),
+            keywords: vec![],
+            kind: EntryKind::App {
+                exec: "example".into(),
+                terminal: false,
+                icon: None,
+            },
+        }
+    }
+
+    #[test]
+    fn filter_by_category_matches_script_tags_case_insensitively() {
+        let installer = SearchItem {
+            title: "Package installer".into(),
+            subtitle: String::new(),
+            keywords: vec![],
+            kind: EntryKind::Script {
+                path: "installer".into(),
+                category: "Install".into(),
+                terminal: false,
+            },
+        };
+        let items = [app("Browser"), installer.clone()];
+
+        for category in ["Install", "install"] {
+            assert_eq!(filter_by_category(category, &items), [installer.clone()]);
+        }
+        assert!(filter_by_category("Webapps", &items).is_empty());
+        assert!(filter_by_category("Scripts", &items).is_empty());
+        assert_eq!(filter_by_category("Apps", &items), [items[0].clone()]);
+    }
+
+    #[test]
+    fn submenu_entries_browses_all_apps_and_caps_typed_queries() {
+        let mut items: Vec<_> = (1..=12)
+            .map(|index| app(&format!("Demo app {index:02}")))
+            .collect();
+        let apps = items.clone();
+        items.push(SearchItem {
+            title: "Demo app installer".into(),
+            subtitle: String::new(),
+            keywords: vec![],
+            kind: EntryKind::Script {
+                path: "installer".into(),
+                category: "Install".into(),
+                terminal: false,
+            },
+        });
+
+        assert_eq!(submenu_entries(" ", "Apps", &items, 8), apps);
+        assert_eq!(submenu_entries("demo", "Apps", &items, 8), apps[..8]);
+        assert!(submenu_entries("2+2", "Apps", &items, 8).is_empty());
+    }
 
     #[test]
     fn top_level_entries_returns_only_categories_in_catalog_order() {
@@ -170,19 +251,7 @@ mod tests {
                 },
             })
             .collect();
-        items.insert(
-            2,
-            SearchItem {
-                title: "Browser".into(),
-                subtitle: String::new(),
-                keywords: vec![],
-                kind: EntryKind::App {
-                    exec: "browser".into(),
-                    terminal: false,
-                    icon: None,
-                },
-            },
-        );
+        items.insert(2, app("Browser"));
 
         let entries = top_level_entries(&items);
         let titles: Vec<_> = entries.iter().map(|item| item.title.as_str()).collect();
