@@ -101,16 +101,14 @@ cargo test
 
 - **Network:** none. The program has no network code and no telemetry.
 - **D-Bus:** the single-instance mechanism uses the session bus under the name `dev.nandomoreira.noir-launcher`. Any process of the same user session can ask the running launcher to show or hide its window. The call carries no data.
-- **Commands:** the launcher runs programs as your user. It runs three kinds of command:
-  - the `Exec` line of an installed `.desktop` file, through `sh -c`, with the field codes removed;
-  - the terminal named by `TERMINAL`, for terminal scripts;
-  - `wl-copy`, to copy a calculator result.
-- **Scripts:** a script runs only when its resolved path lies inside one of the configured script directories. The check resolves symlinks and runs when the list is built and again right before the script starts.
-- **Reporting:** report vulnerabilities through the private vulnerability reporting of this repository (the Security tab).
+- **Clipboard:** Enter on a calculator result sends that value to `wl-copy` on the local Wayland clipboard.
+- **Commands:** the launcher uses `setsid -f` to start apps and scripts as your user. It runs a `.desktop` file's `Exec` line through `sh -c` after removing field codes. Entries that request a terminal run through `TERMINAL`, which defaults to `ghostty`.
+- **Scripts:** the launcher resolves script paths and configured directories during indexing and again before launch. It checks that the resolved script is inside a configured directory. Use directories and scripts you trust. Launched scripts have the same permissions as your user.
+- **Reporting:** see [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Issues are welcome. This is a personal tool for one setup, so pull requests that add features outside the three jobs are unlikely to be merged. Read [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) for what is in and out.
+Issues are welcome. The maintainer prioritizes contributions that fit the three core jobs and the supported setup. See the [MVP scope](docs/MVP-SCOPE.md).
 
 ## Acknowledgements
 
