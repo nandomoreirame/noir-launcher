@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 12eef5aaa88b9a2edb5d34688c25871370ae0aaa
-**Status:** in review
+**Status:** reviewed
 **Total Tasks:** 4
 
 ## Read first
@@ -112,4 +112,4 @@ Note: pick scripts the maintainer launches by hand. Skip helpers that a key bind
 
 | # | Severity | Finding | Status |
 |---|---|---|---|
-| 1 | High | Task 4 incomplete: only 6 of 10 required scripts in `~/.dotfiles/bin` carry `# @launcher.title` (`~/.dotfiles/configs/launcher` does not exist) | open |
+| 1 | High | Task 4 incomplete: only 6 of 10 required scripts in `~/.dotfiles/bin` carry `# @launcher.title` (`~/.dotfiles/configs/launcher` does not exist) | wontfix: accepted by maintainer |
