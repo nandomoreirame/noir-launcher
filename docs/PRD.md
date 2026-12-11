@@ -176,8 +176,13 @@ A layer-shell overlay with one centered input styled in Terminal Noir. It shows 
 
 **Acceptance criteria**
 
-- [ ] Cold open measured with `hyperfine` and recorded in MVP-SCOPE.md
-- [ ] The layer-shell window behaves correctly under the real niri shortcut
+- [x] Cold open measured with `hyperfine` and recorded in MVP-SCOPE.md
+- [x] The real Umbriel shortcut reopens the resident layer-shell window and gives it keyboard focus
+- [x] The input opens centered, empty and focused, with the results hidden (F1.1, F1.2)
+- [x] Escape hides the window and Up and Down move the selection (F1.3, F1.5)
+- [x] Typing keeps the window open and focusing another window hides it on Umbriel (F1.4)
+
+The keyboard and layout checks used nested niri with two fixture apps. The shortcut and focus-loss checks used the Umbriel session.
 
 **Out of scope for this feature**
 
