@@ -16,7 +16,7 @@ use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::exec::execute_item;
 use crate::scripts::load_scripts;
-use crate::search::{filter_by_category, rank_items, EntryKind, SearchItem};
+use crate::search::{filter_by_category, rank_items, top_level_entries, EntryKind, SearchItem};
 
 use crate::visibility::Visibility;
 
@@ -207,12 +207,14 @@ fn build_window(app: &Application, log: bool) -> ApplicationWindow {
             }
 
             let catalog = catalog.borrow();
-            let pool = match submenu {
-                Some(ref cat) => filter_by_category(cat, &catalog),
-                None => catalog.clone(),
+            let ranked = match submenu {
+                Some(ref cat) => {
+                    let items = filter_by_category(cat, &catalog);
+                    rank_items(query, &items, MAX_VISIBLE_RESULTS)
+                }
+                None if query.trim().is_empty() => top_level_entries(&catalog),
+                None => rank_items(query, &catalog, MAX_VISIBLE_RESULTS),
             };
-
-            let ranked = rank_items(query, &pool, MAX_VISIBLE_RESULTS);
             populate_list(&list_box, &ranked);
             *current_results.borrow_mut() = ranked;
             scrolled.set_visible(!current_results.borrow().is_empty());

@@ -130,6 +130,15 @@ pub fn rank_items(query: &str, items: &[SearchItem], limit: usize) -> Vec<Search
     results
 }
 
+/// Returns the category entries for top-level browsing, in catalog order.
+pub fn top_level_entries(items: &[SearchItem]) -> Vec<SearchItem> {
+    items
+        .iter()
+        .filter(|item| matches!(item.kind, EntryKind::Submenu { .. }))
+        .cloned()
+        .collect()
+}
+
 /// Filters items belonging to a given submenu category (`Apps`, `Scripts`, `Install`, `Webapps`, `System`).
 pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchItem> {
     items
@@ -146,6 +155,39 @@ pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchIte
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn top_level_entries_returns_only_categories_in_catalog_order() {
+        let categories = ["Apps", "Scripts", "Install", "Webapps", "System"];
+        let mut items: Vec<_> = categories
+            .iter()
+            .map(|&category| SearchItem {
+                title: category.into(),
+                subtitle: String::new(),
+                keywords: vec![],
+                kind: EntryKind::Submenu {
+                    category: category.into(),
+                },
+            })
+            .collect();
+        items.insert(
+            2,
+            SearchItem {
+                title: "Browser".into(),
+                subtitle: String::new(),
+                keywords: vec![],
+                kind: EntryKind::App {
+                    exec: "browser".into(),
+                    terminal: false,
+                    icon: None,
+                },
+            },
+        );
+
+        let entries = top_level_entries(&items);
+        let titles: Vec<_> = entries.iter().map(|item| item.title.as_str()).collect();
+        assert_eq!(titles, categories);
+    }
 
     #[test]
     fn prioritizes_prefix_and_word_boundary_matches() {
