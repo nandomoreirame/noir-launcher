@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- Add embedded emoji picker (`:` prefix in search and `--emoji` CLI / `noir-launcher-toggle --emoji` flag) with fuzzy matching, usage-based tie-breaking, and clipboard copy.
+- Add inline script mode (`# @launcher.output true`) with debounced background execution, a wrapped multiline output block, and a `Copy result` action row that copies the full output to the clipboard.
+- Add `--script NAME` CLI and `noir-launcher-toggle` flag to open directly in a named inline output script prompt.
+- Add installed web app detection from `.desktop` entries (`X-Webappbar-Id`, `WebApp` category, and Chromium `--app=`/`--app-id=` flags) so web apps appear in the `Webapps` submenu.
+- Add desktop screenshots under `screenshots/` and update `README.md` with `--emoji`, `--script`, and inline output documentation.
+
+### Changed
+
+- Poll inline script worker results only while a run is active, eliminating idle wakeups in the resident daemon.
+- Exclude out-of-scope Unicode skin tone modifier variants from the embedded emoji catalog.
+
+### Fixed
+
+- Place the input cursor after `:` and exit any active submenu or inline script mode when opening with `--emoji`.
+- Upload Linux release binaries in CI even when the GitHub release already exists.
+
+---
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
