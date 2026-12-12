@@ -4,7 +4,7 @@
 
 **Goal:** Saving `config.json` applies the theme, window width, top margin, `max_results` and script directories in the running daemon, with no restart.
 **Origin:** /dev implement
-**Status:** in progress
+**Status:** done
 **Out of scope:** Reloading `--dmenu` windows (short-lived processes), a `--reload` CLI flag, reloading the `terminal` env precedence beyond what `config::get()` already reads.
 **Total Tasks:** 2
 
