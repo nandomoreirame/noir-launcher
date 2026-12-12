@@ -252,7 +252,6 @@ fn build_window(
     let current_results: Rc<RefCell<Vec<SearchItem>>> = Rc::new(RefCell::new(Vec::new()));
     let inline_script: Rc<RefCell<Option<InlineScript>>> = Rc::new(RefCell::new(None));
     let inline_generation: Rc<Cell<u64>> = Rc::new(Cell::new(0));
-    let (inline_tx, inline_rx) = mpsc::channel::<(u64, String, Result<Vec<String>, String>)>();
 
     let window = ApplicationWindow::builder()
         .application(app)
@@ -332,7 +331,6 @@ fn build_window(
         let submenu_badge = submenu_badge.clone();
         let inline_script = Rc::clone(&inline_script);
         let inline_generation = Rc::clone(&inline_generation);
-        let inline_tx = inline_tx.clone();
 
         Rc::new(move |query: &str, force_show: bool| {
             if let Some(inline) = inline_script.borrow().clone() {
@@ -346,18 +344,46 @@ fn build_window(
                     scrolled.set_visible(false);
                     return;
                 }
-                let tx = inline_tx.clone();
                 let path = inline.path.clone();
                 let title = inline.title.clone();
                 let query = query.to_string();
                 let generation_guard = Rc::clone(&inline_generation);
+                let inline_script = Rc::clone(&inline_script);
+                let list_box = list_box.clone();
+                let scrolled = scrolled.clone();
+                let current_results = Rc::clone(&current_results);
                 glib::timeout_add_local_once(Duration::from_millis(300), move || {
                     if generation_guard.get() != generation {
                         return;
                     }
+                    let (tx, rx) = mpsc::channel();
                     std::thread::spawn(move || {
-                        let result = run_inline_script(Path::new(&path), &query);
-                        let _ = tx.send((generation, title, result));
+                        let _ = tx.send(run_inline_script(Path::new(&path), &query));
+                    });
+                    // Poll only while this run is in flight; stale runs stop on their own.
+                    glib::timeout_add_local(Duration::from_millis(50), move || {
+                        if generation_guard.get() != generation || inline_script.borrow().is_none()
+                        {
+                            return glib::ControlFlow::Break;
+                        }
+                        match rx.try_recv() {
+                            Ok(Ok(lines)) => {
+                                let items = copy_items(&title, lines);
+                                populate_list(&list_box, &items);
+                                *current_results.borrow_mut() = items;
+                                scrolled.set_visible(!current_results.borrow().is_empty());
+                                glib::ControlFlow::Break
+                            }
+                            Ok(Err(error)) => {
+                                eprintln!("{error}");
+                                populate_list(&list_box, &[]);
+                                current_results.borrow_mut().clear();
+                                scrolled.set_visible(false);
+                                glib::ControlFlow::Break
+                            }
+                            Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                            Err(mpsc::TryRecvError::Disconnected) => glib::ControlFlow::Break,
+                        }
                     });
                 });
                 return;
@@ -394,38 +420,6 @@ fn build_window(
         let refresh_list = Rc::clone(&refresh_list);
         entry.connect_changed(move |e| {
             refresh_list(&e.text(), false);
-        });
-    }
-
-    // Collects finished inline script runs on the main thread and shows the
-    // rows of the latest keystroke only; older generations are discarded.
-    {
-        let list_box = list_box.clone();
-        let scrolled = scrolled.clone();
-        let current_results = Rc::clone(&current_results);
-        let inline_script = Rc::clone(&inline_script);
-        let inline_generation = Rc::clone(&inline_generation);
-        glib::timeout_add_local(Duration::from_millis(50), move || {
-            for (generation, title, result) in inline_rx.try_iter() {
-                if inline_generation.get() != generation || inline_script.borrow().is_none() {
-                    continue;
-                }
-                match result {
-                    Ok(lines) => {
-                        let items = copy_items(&title, lines);
-                        populate_list(&list_box, &items);
-                        *current_results.borrow_mut() = items;
-                        scrolled.set_visible(!current_results.borrow().is_empty());
-                    }
-                    Err(error) => {
-                        eprintln!("noir-launcher: {error}");
-                        populate_list(&list_box, &[]);
-                        current_results.borrow_mut().clear();
-                        scrolled.set_visible(false);
-                    }
-                }
-            }
-            glib::ControlFlow::Continue
         });
     }
 
