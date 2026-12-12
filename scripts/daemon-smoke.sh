@@ -84,6 +84,23 @@ shown
 hidden
 shown'
 
+# Hide the daemon window first: opening dmenu steals focus, and a visible
+# daemon window would hide itself on focus loss by design.
+timeout 5 sh scripts/toggle.sh || fail "hide before dmenu did not exit"
+wait_for_events 'shown
+hidden
+shown
+hidden
+shown
+hidden'
+
+# Standalone dmenu: prints the first row without touching the daemon window.
+before="$(grep -E '^(shown|hidden)$' "$log" || :)"
+dmenu_pick="$(printf 'alpha\nbeta\n' | NOIR_LAUNCHER_DMENU_AUTOPICK=1 timeout 5 ./target/release/noir-launcher --dmenu)" || fail "dmenu autopick did not exit 0"
+[ "$dmenu_pick" = "alpha" ] || fail "dmenu autopick printed '$dmenu_pick' instead of alpha"
+kill -0 "$daemon" 2>/dev/null || fail "daemon died during dmenu"
+[ "$(grep -E '^(shown|hidden)$' "$log" || :)" = "$before" ] || fail "dmenu toggled the daemon window"
+
 # Background start: the resident process stays hidden until a toggle.
 kill "$daemon" 2>/dev/null || :
 wait "$daemon" 2>/dev/null || :

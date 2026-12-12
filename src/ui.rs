@@ -28,6 +28,27 @@ use crate::visibility::Visibility;
 
 const MAX_VISIBLE_RESULTS: usize = 8;
 
+/// Builds a layer-shell overlay window with the shared Terminal Noir setup:
+/// centered overlay, exclusive keyboard focus, amber box dimensions.
+fn layer_window(app: &Application, width: i32) -> ApplicationWindow {
+    load_css();
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .default_width(width)
+        .resizable(false)
+        .decorated(false)
+        .build();
+
+    window.init_layer_shell();
+    window.set_layer(Layer::Overlay);
+    // Exclusive keyboard focus blocks focus-loss notifications on Umbriel.
+    window.set_keyboard_mode(KeyboardMode::OnDemand);
+    window.set_namespace(Some("noir-launcher"));
+    window.set_anchor(Edge::Top, true);
+    window.set_margin(Edge::Top, 280);
+    window
+}
+
 /// Shared handle to the window's mode-exit helper, filled once the window exists.
 type ExitSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
@@ -225,7 +246,6 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
                 }
                 app.activate();
             } else if app.windows().is_empty() {
-                load_css();
                 build_window(app, log, &entry_slot, &exit_modes_slot, &open_inline_slot);
             }
             0
@@ -233,7 +253,6 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     });
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
-            load_css();
             build_window(app, log, &entry_slot, &exit_modes_slot, &open_inline_slot).upcast()
         });
         if let Some(title) = pending_script.borrow_mut().take() {
@@ -280,13 +299,221 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.run_with_args(initial_args)
 }
 
-/// Runs the standalone stdin picker as its own process (Task 2 builds this).
+/// Runs the standalone stdin picker as its own process: prints the picked
+/// line and exits 0, or exits 1 on cancel. It never touches the resident
+/// daemon, so callers can pipe stdin in and read the pick from stdout.
 pub fn run_dmenu(
     _start_time: Instant,
-    _placeholder: Option<String>,
-    _prompt: Option<String>,
+    placeholder: Option<String>,
+    prompt: Option<String>,
 ) -> glib::ExitCode {
-    todo!("Task 2 implements the dmenu picker window")
+    use std::io::Read as _;
+    let mut input = String::new();
+    if std::io::stdin().read_to_string(&mut input).is_err() {
+        eprintln!("noir-launcher: could not read stdin");
+        return glib::ExitCode::from(1);
+    }
+    let lines = Rc::new(crate::dmenu::parse_lines(&input));
+    let exit_code = Rc::new(Cell::new(1));
+    let autopick = env::var("NOIR_LAUNCHER_DMENU_AUTOPICK").as_deref() == Ok("1");
+
+    let app = Application::builder()
+        .application_id("dev.nandomoreira.noir-launcher.dmenu")
+        .flags(gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+
+    {
+        let lines = Rc::clone(&lines);
+        let exit_code = Rc::clone(&exit_code);
+        app.connect_activate(move |app| {
+            let window = layer_window(app, 640);
+            let seen_active = Rc::new(Cell::new(false));
+
+            let container = GtkBox::new(Orientation::Vertical, 0);
+            container.add_css_class("launcher-box");
+
+            let input_row = GtkBox::new(Orientation::Horizontal, 4);
+            let badge = Label::new(None);
+            badge.add_css_class("submenu-badge");
+            if let Some(prompt) = prompt.as_deref() {
+                badge.set_text(prompt);
+                badge.set_visible(true);
+            } else {
+                badge.set_visible(false);
+            }
+            let entry = Entry::builder().hexpand(true).build();
+            entry.add_css_class("search-input");
+            if let Some(placeholder) = placeholder.as_deref() {
+                entry.set_placeholder_text(Some(placeholder));
+            }
+            input_row.append(&badge);
+            input_row.append(&entry);
+            container.append(&input_row);
+
+            let list_box = ListBox::new();
+            list_box.set_selection_mode(SelectionMode::Single);
+            list_box.add_css_class("results-list");
+            let scrolled = ScrolledWindow::builder()
+                .hscrollbar_policy(PolicyType::Never)
+                .vscrollbar_policy(PolicyType::Automatic)
+                .max_content_height(360)
+                .propagate_natural_height(true)
+                .child(&list_box)
+                .build();
+            scrolled.add_css_class("results-scroll");
+            container.append(&scrolled);
+
+            window.set_child(Some(&container));
+
+            let current = Rc::new(RefCell::new(Vec::new()));
+            let refresh = {
+                let lines = Rc::clone(&lines);
+                let current = Rc::clone(&current);
+                let list_box = list_box.clone();
+                let scrolled = scrolled.clone();
+                let entry = entry.clone();
+                Rc::new(move || {
+                    let ranked = crate::dmenu::rank_lines(&entry.text(), &lines);
+                    populate_dmenu_list(&list_box, &ranked);
+                    *current.borrow_mut() = ranked;
+                    scrolled.set_visible(!current.borrow().is_empty());
+                })
+            };
+            {
+                let refresh = Rc::clone(&refresh);
+                entry.connect_changed(move |_| {
+                    refresh();
+                });
+            }
+            refresh();
+
+            let pick = {
+                let current = Rc::clone(&current);
+                let list_box = list_box.clone();
+                let entry = entry.clone();
+                let exit_code = Rc::clone(&exit_code);
+                let app = app.clone();
+                Rc::new(move || {
+                    let index = list_box
+                        .selected_row()
+                        .map(|row| row.index() as usize)
+                        .unwrap_or(0);
+                    if let Some(line) = current.borrow().get(index) {
+                        println!("{line}");
+                    } else {
+                        let trimmed = entry.text().trim().to_string();
+                        if trimmed.is_empty() {
+                            return;
+                        }
+                        println!("{trimmed}");
+                    }
+                    exit_code.set(0);
+                    app.quit();
+                })
+            };
+
+            let key_controller = EventControllerKey::new();
+            key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+            {
+                let list_box = list_box.clone();
+                let pick = Rc::clone(&pick);
+                let app = app.clone();
+                key_controller.connect_key_pressed(move |_, key, _, mods| {
+                    let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
+                    match key {
+                        gdk::Key::Escape => {
+                            app.quit();
+                            glib::Propagation::Stop
+                        }
+                        gdk::Key::Return | gdk::Key::KP_Enter => {
+                            pick();
+                            glib::Propagation::Stop
+                        }
+                        gdk::Key::Down | gdk::Key::Tab => {
+                            move_selection(&list_box, 1);
+                            glib::Propagation::Stop
+                        }
+                        gdk::Key::Up => {
+                            move_selection(&list_box, -1);
+                            glib::Propagation::Stop
+                        }
+                        gdk::Key::j | gdk::Key::n if ctrl => {
+                            move_selection(&list_box, 1);
+                            glib::Propagation::Stop
+                        }
+                        gdk::Key::k | gdk::Key::p if ctrl => {
+                            move_selection(&list_box, -1);
+                            glib::Propagation::Stop
+                        }
+                        _ => glib::Propagation::Proceed,
+                    }
+                });
+            }
+            window.add_controller(key_controller);
+
+            {
+                let app = app.clone();
+                window.connect_close_request(move |_| {
+                    app.quit();
+                    glib::Propagation::Stop
+                });
+            }
+
+            {
+                let seen_active = Rc::clone(&seen_active);
+                let app = app.clone();
+                window.connect_is_active_notify(move |window| {
+                    if window.is_active() {
+                        seen_active.set(true);
+                    } else if window.is_visible() && seen_active.get() {
+                        app.quit();
+                    }
+                });
+            }
+
+            if autopick {
+                let current = Rc::clone(&current);
+                let pick = Rc::clone(&pick);
+                let app = app.clone();
+                glib::idle_add_local_once(move || {
+                    if current.borrow().is_empty() {
+                        app.quit();
+                    } else {
+                        pick();
+                    }
+                });
+            }
+
+            window.present();
+        });
+    }
+
+    app.run_with_args(&["noir-launcher"]);
+    glib::ExitCode::from(exit_code.get())
+}
+
+/// Lists stdin lines as full-width rows without icon or category lanes.
+fn populate_dmenu_list(list_box: &ListBox, lines: &[String]) {
+    while let Some(child) = list_box.first_child() {
+        list_box.remove(&child);
+    }
+
+    for line in lines {
+        let title = Label::new(Some(line));
+        title.set_xalign(0.0);
+        title.set_hexpand(true);
+        title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        title.add_css_class("row-title");
+
+        let row = ListBoxRow::new();
+        row.set_child(Some(&title));
+        row.add_css_class("result-row");
+        list_box.append(&row);
+    }
+
+    if let Some(first) = list_box.row_at_index(0) {
+        list_box.select_row(Some(&first));
+    }
 }
 
 fn build_window(
@@ -314,20 +541,7 @@ fn build_window(
     let inline_script: Rc<RefCell<Option<InlineScript>>> = Rc::new(RefCell::new(None));
     let inline_generation: Rc<Cell<u64>> = Rc::new(Cell::new(0));
 
-    let window = ApplicationWindow::builder()
-        .application(app)
-        .default_width(640)
-        .resizable(false)
-        .decorated(false)
-        .build();
-
-    window.init_layer_shell();
-    window.set_layer(Layer::Overlay);
-    // Exclusive keyboard focus blocks focus-loss notifications on Umbriel.
-    window.set_keyboard_mode(KeyboardMode::OnDemand);
-    window.set_namespace(Some("noir-launcher"));
-    window.set_anchor(Edge::Top, true);
-    window.set_margin(Edge::Top, 280);
+    let window = layer_window(app, 640);
 
     let container = GtkBox::new(Orientation::Vertical, 0);
     container.add_css_class("launcher-box");
