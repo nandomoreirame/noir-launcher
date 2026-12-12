@@ -92,6 +92,7 @@ fn script_dirs(home: Option<&Path>, override_value: Option<&OsStr>) -> Vec<PathB
         dotfiles.join("bin/sys"),
         dotfiles.join("bin/utils"),
         dotfiles.join("configs/launcher/scripts"),
+        home.join(".local/share/noir-launcher/scripts"),
     ]
 }
 
@@ -267,6 +268,7 @@ mod tests {
                 home.join(".dotfiles/bin/sys"),
                 home.join(".dotfiles/bin/utils"),
                 home.join(".dotfiles/configs/launcher/scripts"),
+                home.join(".local/share/noir-launcher/scripts"),
             ]
         );
     }
