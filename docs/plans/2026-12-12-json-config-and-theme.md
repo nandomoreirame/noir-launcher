@@ -1,9 +1,12 @@
 # Plan: Settings and theme through a JSON config file
 
+> **Issue:** #21
+
 **Goal:** Read `~/.config/noir-launcher/config.json` at startup so the user can change window settings and the Terminal Noir theme without editing source.
 **Origin:** /dev plan (2026-12-12)
 **Kind:** feature
-**Status:** todo
+**Status:** in progress
+**Base:** 34d6cab4af8bf5e3f28828782a31b1927b73c23b
 **Total Tasks:** 4
 
 ## Read first
@@ -140,7 +143,12 @@ Replace each hardcoded color, font family and radius in `src/style.css` with a p
 - Given a before and after `scripts/bench-cold-open.sh` run (3 runs each, median) When compared Then cold open and daemon toggle medians are within 5% or 5 ms of the baseline, whichever is larger.
 **Touches:** `README.md`, `docs/DESIGN.md`, `examples/config.json (new)`, `CHANGELOG.md`
 **Done when:** `grep -n 'config.json' README.md` matches, `python3 -c "import json; json.load(open('examples/config.json'))"` exits 0, and the recorded after-numbers meet the 5% rule against the baseline
-**Baseline:** capture it before Task 1 (`sh scripts/bench-cold-open.sh`, needs `hyperfine` and a Wayland session) and paste it under a `## Baseline` heading in this plan; if no Wayland session exists, record that and skip the timing check
-**Refactor:** none
+## Baseline
 
-Record the after numbers under the baseline. Add the changelog entry under `## [Unreleased]` by hand, in the `### Added` style of v0.3.0. Put the Configuration section after `### Environment` in the README, and the config bullet in the Security section. `docs/MVP-SCOPE.md` needs no change.
+Captured 2026-12-12 before Task 1 (`sh scripts/bench-cold-open.sh`, Wayland `wayland-0`, release build):
+
+- median default cold process: 300.6 ms
+- median default binary resident command: 114.9 ms
+- median default binary resident first frame: 126.7 ms
+- median default D-Bus shortcut resident command: 33.2 ms
+- median default D-Bus shortcut resident first frame: 40.2 ms

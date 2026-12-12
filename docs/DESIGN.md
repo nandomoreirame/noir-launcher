@@ -126,6 +126,8 @@ Surfaces: `background` #0B0B0C for the box, `surface` #121214 for badges and ico
 
 Minimum contrast 4.5:1 for normal text and 3:1 for large text and icons. No information is conveyed by color alone: the selected row also changes its title color and background.
 
+The hex values above are the compiled defaults. Users may override any of them in `config.json` under `theme.colors` (validated as `#RRGGBB` or `#RRGGBBAA`); the radius values below are the `theme.radius` default of 8px, with badges and glyph tiles using the radius minus 2px.
+
 ### Named Rules
 
 - Text on the primary color always uses `#0B0B0C` (`accent.onPrimary`); amber on amber fails contrast.

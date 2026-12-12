@@ -1,0 +1,770 @@
+//! Settings loaded from `~/.config/noir-launcher/config.json`.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+const MIN_WIDTH: i64 = 320;
+const MAX_WIDTH: i64 = 1600;
+const MIN_TOP_MARGIN: i64 = 0;
+const MAX_TOP_MARGIN: i64 = 2000;
+const MIN_MAX_RESULTS: i64 = 1;
+const MAX_MAX_RESULTS: i64 = 20;
+const MIN_RADIUS: i64 = 0;
+const MAX_RADIUS: i64 = 24;
+const MAX_FONT_LEN: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowConfig {
+    pub width: i64,
+    pub top_margin: i64,
+    pub max_results: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Colors {
+    pub background: String,
+    pub accent: String,
+    pub surface: String,
+    pub selected: String,
+    pub border: String,
+    pub foreground: String,
+    pub muted: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fonts {
+    pub sans: String,
+    pub mono: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Theme {
+    pub colors: Colors,
+    pub fonts: Fonts,
+    pub radius: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub window: WindowConfig,
+    pub terminal: String,
+    pub script_dirs: Option<Vec<PathBuf>>,
+    pub theme: Theme,
+}
+
+impl Default for WindowConfig {
+    fn default() -> Self {
+        Self {
+            width: 640,
+            top_margin: 280,
+            max_results: 8,
+        }
+    }
+}
+
+impl Default for Colors {
+    fn default() -> Self {
+        Self {
+            background: "#0B0B0C".to_string(),
+            accent: "#F5A623".to_string(),
+            surface: "#121214".to_string(),
+            selected: "#18181B".to_string(),
+            border: "#222226".to_string(),
+            foreground: "#F4F4F5".to_string(),
+            muted: "#A1A1AA".to_string(),
+        }
+    }
+}
+
+impl Default for Fonts {
+    fn default() -> Self {
+        Self {
+            sans: "Inter".to_string(),
+            mono: "JetBrains Mono".to_string(),
+        }
+    }
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            colors: Colors::default(),
+            fonts: Fonts::default(),
+            radius: 8,
+        }
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            window: WindowConfig::default(),
+            terminal: "ghostty".to_string(),
+            script_dirs: None,
+            theme: Theme::default(),
+        }
+    }
+}
+
+/// Resolves the config file path, ignoring a non-absolute `XDG_CONFIG_HOME`.
+pub fn config_path(xdg_config_home: Option<&Path>, home: Option<&Path>) -> Option<PathBuf> {
+    if let Some(xdg) = xdg_config_home.filter(|path| path.is_absolute()) {
+        return Some(xdg.join("noir-launcher/config.json"));
+    }
+    home.filter(|path| path.is_absolute())
+        .map(|home| home.join(".config/noir-launcher/config.json"))
+}
+
+fn is_valid_terminal(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-'))
+}
+
+fn is_valid_color(value: &str) -> bool {
+    let digits = value.strip_prefix('#').unwrap_or("");
+    (digits.len() == 6 || digits.len() == 8) && digits.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn is_valid_font(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_FONT_LEN
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'))
+}
+
+fn read_integer(value: &serde_json::Value) -> Option<i64> {
+    value.as_i64()
+}
+
+fn parse_window(value: &serde_json::Value, config: &mut Config, warnings: &mut Vec<String>) {
+    let Some(window) = value.get("window") else {
+        return;
+    };
+    let Some(object) = window.as_object() else {
+        warnings.push("window: invalid object, using defaults".to_string());
+        return;
+    };
+    if let Some(raw) = object.get("width") {
+        match read_integer(raw) {
+            Some(width) if (MIN_WIDTH..=MAX_WIDTH).contains(&width) => {
+                config.window.width = width;
+            }
+            _ => warnings.push("window.width: invalid value, using default".to_string()),
+        }
+    }
+    if let Some(raw) = object.get("top_margin") {
+        match read_integer(raw) {
+            Some(margin) if (MIN_TOP_MARGIN..=MAX_TOP_MARGIN).contains(&margin) => {
+                config.window.top_margin = margin;
+            }
+            _ => warnings.push("window.top_margin: invalid value, using default".to_string()),
+        }
+    }
+    if let Some(raw) = object.get("max_results") {
+        match read_integer(raw) {
+            Some(limit) if (MIN_MAX_RESULTS..=MAX_MAX_RESULTS).contains(&limit) => {
+                config.window.max_results = limit as usize;
+            }
+            _ => warnings.push("window.max_results: invalid value, using default".to_string()),
+        }
+    }
+}
+
+fn parse_terminal(value: &serde_json::Value, config: &mut Config, warnings: &mut Vec<String>) {
+    let Some(raw) = value.get("terminal") else {
+        return;
+    };
+    match raw.as_str() {
+        Some(terminal) if is_valid_terminal(terminal) => {
+            config.terminal = terminal.to_string();
+        }
+        _ => warnings.push("terminal: invalid value, using default".to_string()),
+    }
+}
+
+fn parse_script_dirs(
+    value: &serde_json::Value,
+    home: Option<&Path>,
+    config: &mut Config,
+    warnings: &mut Vec<String>,
+) {
+    let Some(raw) = value.get("script_dirs") else {
+        return;
+    };
+    let Some(entries) = raw.as_array() else {
+        warnings.push("script_dirs: invalid value, using default".to_string());
+        return;
+    };
+    if entries.is_empty() {
+        warnings.push("script_dirs: empty array, using default".to_string());
+        return;
+    }
+    let mut dirs = Vec::with_capacity(entries.len());
+    for (index, entry) in entries.iter().enumerate() {
+        let Some(text) = entry.as_str() else {
+            warnings.push(format!(
+                "script_dirs[{index}]: invalid value, using default"
+            ));
+            return;
+        };
+        if let Some(rest) = text.strip_prefix("~/") {
+            let Some(home) = home else {
+                warnings.push(format!(
+                    "script_dirs[{index}]: invalid value, using default"
+                ));
+                return;
+            };
+            if rest.is_empty() {
+                warnings.push(format!(
+                    "script_dirs[{index}]: invalid value, using default"
+                ));
+                return;
+            }
+            dirs.push(home.join(rest));
+        } else if text.starts_with('/') && text.len() > 1 {
+            dirs.push(PathBuf::from(text));
+        } else {
+            warnings.push(format!(
+                "script_dirs[{index}]: invalid value, using default"
+            ));
+            return;
+        }
+    }
+    config.script_dirs = Some(dirs);
+}
+
+fn parse_color_field(
+    object: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    slot: &mut String,
+    warnings: &mut Vec<String>,
+) {
+    let Some(raw) = object.get(key) else {
+        return;
+    };
+    match raw.as_str() {
+        Some(color) if is_valid_color(color) => {
+            *slot = color.to_string();
+        }
+        _ => warnings.push(format!("theme.colors.{key}: invalid value, using default")),
+    }
+}
+
+fn parse_font_field(
+    object: &serde_json::Map<String, serde_json::Value>,
+    key: &str,
+    slot: &mut String,
+    warnings: &mut Vec<String>,
+) {
+    let Some(raw) = object.get(key) else {
+        return;
+    };
+    match raw.as_str() {
+        Some(font) if is_valid_font(font) => {
+            *slot = font.to_string();
+        }
+        _ => warnings.push(format!("theme.fonts.{key}: invalid value, using default")),
+    }
+}
+
+fn parse_theme(value: &serde_json::Value, config: &mut Config, warnings: &mut Vec<String>) {
+    let Some(theme) = value.get("theme") else {
+        return;
+    };
+    let Some(object) = theme.as_object() else {
+        warnings.push("theme: invalid object, using defaults".to_string());
+        return;
+    };
+    if let Some(colors) = object.get("colors") {
+        if let Some(map) = colors.as_object() {
+            let current = &mut config.theme.colors;
+            parse_color_field(map, "background", &mut current.background, warnings);
+            parse_color_field(map, "accent", &mut current.accent, warnings);
+            parse_color_field(map, "surface", &mut current.surface, warnings);
+            parse_color_field(map, "selected", &mut current.selected, warnings);
+            parse_color_field(map, "border", &mut current.border, warnings);
+            parse_color_field(map, "foreground", &mut current.foreground, warnings);
+            parse_color_field(map, "muted", &mut current.muted, warnings);
+        } else {
+            warnings.push("theme.colors: invalid object, using defaults".to_string());
+        }
+    }
+    if let Some(fonts) = object.get("fonts") {
+        if let Some(map) = fonts.as_object() {
+            let current = &mut config.theme.fonts;
+            parse_font_field(map, "sans", &mut current.sans, warnings);
+            parse_font_field(map, "mono", &mut current.mono, warnings);
+        } else {
+            warnings.push("theme.fonts: invalid object, using defaults".to_string());
+        }
+    }
+    if let Some(raw) = object.get("radius") {
+        match read_integer(raw) {
+            Some(radius) if (MIN_RADIUS..=MAX_RADIUS).contains(&radius) => {
+                config.theme.radius = radius;
+            }
+            _ => warnings.push("theme.radius: invalid value, using default".to_string()),
+        }
+    }
+}
+
+/// Parses config JSON leniently: one bad key never discards the whole file.
+pub fn parse_config(json: &str, home: Option<&Path>) -> (Config, Vec<String>) {
+    let value: serde_json::Value = match serde_json::from_str(json) {
+        Ok(value) => value,
+        Err(error) => {
+            return (
+                Config::default(),
+                vec![format!("invalid JSON, using defaults: {error}")],
+            );
+        }
+    };
+    let mut config = Config::default();
+    let mut warnings = Vec::new();
+    parse_window(&value, &mut config, &mut warnings);
+    parse_terminal(&value, &mut config, &mut warnings);
+    parse_script_dirs(&value, home, &mut config, &mut warnings);
+    parse_theme(&value, &mut config, &mut warnings);
+    (config, warnings)
+}
+
+fn load() -> Config {
+    let xdg = std::env::var_os("XDG_CONFIG_HOME");
+    let home = std::env::var_os("HOME");
+    let Some(path) = config_path(
+        xdg.as_deref().map(Path::new),
+        home.as_deref().map(Path::new),
+    ) else {
+        return Config::default();
+    };
+    let content = match std::fs::read_to_string(&path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Config::default();
+        }
+        Err(error) => {
+            eprintln!(
+                "noir-launcher: config: could not read {}: {error}",
+                path.display()
+            );
+            return Config::default();
+        }
+    };
+    let home_path = home.as_deref().map(Path::new);
+    let (config, warnings) = parse_config(&content, home_path);
+    for warning in &warnings {
+        eprintln!("noir-launcher: config: {warning}");
+    }
+    config
+}
+
+/// Renders the CSS template with validated theme values. Every value was
+/// checked at parse time (hex colors, safe font names, bounded radius),
+/// so substitution cannot inject CSS.
+pub fn render_css(template: &str, theme: &Theme) -> String {
+    let radius_small = (theme.radius - 2).max(0);
+    template
+        .replace("{{background}}", &theme.colors.background)
+        .replace("{{accent}}", &theme.colors.accent)
+        .replace("{{surface}}", &theme.colors.surface)
+        .replace("{{selected}}", &theme.colors.selected)
+        .replace("{{border}}", &theme.colors.border)
+        .replace("{{foreground}}", &theme.colors.foreground)
+        .replace("{{muted}}", &theme.colors.muted)
+        .replace("{{font_sans}}", &theme.fonts.sans)
+        .replace("{{font_mono}}", &theme.fonts.mono)
+        .replace("{{radius}}", &theme.radius.to_string())
+        .replace("{{radius_small}}", &radius_small.to_string())
+}
+
+/// Returns the process-wide config, loaded once.
+pub fn get() -> &'static Config {
+    static CONFIG: OnceLock<Config> = OnceLock::new();
+    CONFIG.get_or_init(load)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_hardcoded_values() {
+        let (config, warnings) = parse_config("{}", None);
+        assert!(warnings.is_empty());
+        assert_eq!(config, Config::default());
+        assert_eq!(config.window.width, 640);
+        assert_eq!(config.window.top_margin, 280);
+        assert_eq!(config.window.max_results, 8);
+        assert_eq!(config.terminal, "ghostty");
+        assert_eq!(config.script_dirs, None);
+    }
+
+    #[test]
+    fn valid_width_keeps_other_defaults() {
+        let (config, warnings) = parse_config("{\"window\":{\"width\":720}}", None);
+        assert!(warnings.is_empty());
+        assert_eq!(config.window.width, 720);
+        assert_eq!(config.window.top_margin, 280);
+        assert_eq!(config.window.max_results, 8);
+    }
+
+    #[test]
+    fn malformed_json_returns_defaults_plus_warning() {
+        let (config, warnings) = parse_config("{oops", None);
+        assert_eq!(config, Config::default());
+        assert_eq!(warnings.len(), 1);
+    }
+
+    #[test]
+    fn invalid_width_values_keep_default_and_warn() {
+        for json in [
+            "{\"window\":{\"width\":-5}}",
+            "{\"window\":{\"width\":0}}",
+            "{\"window\":{\"width\":\"big\"}}",
+            "{\"window\":{\"width\":720.5}}",
+            "{\"window\":{\"width\":5000}}",
+        ] {
+            let (config, warnings) = parse_config(json, None);
+            assert_eq!(config.window.width, 640, "for {json}");
+            assert!(
+                warnings.iter().any(|w| w.contains("window.width")),
+                "for {json}"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_window_margins_and_limits_keep_defaults() {
+        let (config, warnings) =
+            parse_config("{\"window\":{\"top_margin\":-1,\"max_results\":0}}", None);
+        assert_eq!(config.window.top_margin, 280);
+        assert_eq!(config.window.max_results, 8);
+        assert!(warnings.iter().any(|w| w.contains("window.top_margin")));
+        assert!(warnings.iter().any(|w| w.contains("window.max_results")));
+        let (config, warnings) = parse_config(
+            "{\"window\":{\"top_margin\":2001,\"max_results\":21}}",
+            None,
+        );
+        assert_eq!(config.window.top_margin, 280);
+        assert_eq!(config.window.max_results, 8);
+        assert_eq!(warnings.len(), 2);
+    }
+
+    #[test]
+    fn invalid_script_dirs_keep_default_and_warn() {
+        let home = Path::new("/home/user");
+        for json in [
+            "{\"script_dirs\":[]}",
+            "{\"script_dirs\":\"/tmp\"}",
+            "{\"script_dirs\":[42]}",
+            "{\"script_dirs\":[\"relative/dir\"]}",
+        ] {
+            let (config, warnings) = parse_config(json, Some(home));
+            assert_eq!(config.script_dirs, None, "for {json}");
+            assert!(
+                warnings.iter().any(|w| w.contains("script_dirs")),
+                "for {json}"
+            );
+        }
+    }
+
+    #[test]
+    fn valid_script_dirs_expand_tilde() {
+        let home = Path::new("/home/user");
+        let (config, warnings) = parse_config(
+            "{\"script_dirs\":[\"~/.dotfiles/bin/utils\",\"/opt/scripts\"]}",
+            Some(home),
+        );
+        assert!(warnings.is_empty());
+        assert_eq!(
+            config.script_dirs,
+            Some(vec![
+                PathBuf::from("/home/user/.dotfiles/bin/utils"),
+                PathBuf::from("/opt/scripts"),
+            ])
+        );
+    }
+
+    #[test]
+    fn invalid_terminal_keeps_default_and_warns() {
+        for json in ["{\"terminal\":\"\"}", "{\"terminal\":\"ghostty -e\"}"] {
+            let (config, warnings) = parse_config(json, None);
+            assert_eq!(config.terminal, "ghostty", "for {json}");
+            assert!(
+                warnings.iter().any(|w| w.contains("terminal")),
+                "for {json}"
+            );
+        }
+    }
+
+    #[test]
+    fn config_path_ignores_relative_xdg() {
+        let home = Path::new("/home/user");
+        assert_eq!(
+            config_path(Some(Path::new("relative")), Some(home)),
+            Some(home.join(".config/noir-launcher/config.json"))
+        );
+        assert_eq!(
+            config_path(None, Some(home)),
+            Some(home.join(".config/noir-launcher/config.json"))
+        );
+        assert_eq!(
+            config_path(Some(Path::new("/etc/xdg")), Some(home)),
+            Some(PathBuf::from("/etc/xdg/noir-launcher/config.json"))
+        );
+        assert_eq!(config_path(None, None), None);
+    }
+
+    #[test]
+    fn unknown_keys_are_ignored() {
+        let (config, warnings) = parse_config(
+            "{\"future\":{\"nested\":true},\"window\":{\"width\":720}}",
+            None,
+        );
+        assert_eq!(config.window.width, 720);
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn invalid_theme_values_keep_defaults_and_warn() {
+        let (config, warnings) = parse_config(
+            "{\"theme\":{\"colors\":{\"accent\":\"red\"},\"radius\":99,\"fonts\":{\"sans\":\"A;B\"}}}",
+            None,
+        );
+        assert_eq!(config.theme.colors.accent, "#F5A623");
+        assert_eq!(config.theme.fonts.sans, "Inter");
+        assert!(warnings.iter().any(|w| w.contains("theme.colors.accent")));
+        assert!(warnings.iter().any(|w| w.contains("theme.fonts.sans")));
+    }
+
+    #[test]
+    fn valid_theme_values_apply() {
+        let (config, warnings) = parse_config(
+            "{\"theme\":{\"colors\":{\"accent\":\"#00FF88\"},\"fonts\":{\"sans\":\"Noto Sans\"},\"radius\":12}}",
+            None,
+        );
+        assert!(warnings.is_empty());
+        assert_eq!(config.theme.colors.accent, "#00FF88");
+        assert_eq!(config.theme.fonts.sans, "Noto Sans");
+        assert_eq!(config.theme.radius, 12);
+    }
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::*;
+
+    const ORIGINAL_CSS: &str = r##"window {
+  background-color: transparent;
+}
+
+.launcher-box {
+  background-color: #0B0B0C;
+  border: 2px solid #F5A623;
+  border-radius: 8px;
+  padding: 12px 18px;
+}
+
+.submenu-badge {
+  color: #F5A623;
+  background-color: #18181B;
+  border: 1px solid #222226;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+
+entry.search-input {
+  background: transparent;
+  background-color: transparent;
+  color: #F4F4F5;
+  caret-color: #F5A623;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+entry.search-input text {
+  background: transparent;
+}
+
+entry.search-input placeholder {
+  color: #A1A1AA;
+  opacity: 1;
+}
+
+.results-scroll {
+  background: transparent;
+  /* GTK leaves 8px under the list; the Paper design closes the box after 12px of padding. */
+  margin-bottom: -8px;
+  margin-top: 0;
+  border-top: 1px solid #222226;
+  padding-top: 8px;
+}
+
+list.results-list {
+  background: transparent;
+}
+
+list.results-list row.result-row {
+  background: transparent;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+list.results-list row.result-row + row.result-row {
+  margin-top: 2px;
+}
+
+list.results-list row.result-row:selected {
+  background-color: #18181B;
+}
+
+.row-title {
+  color: #F4F4F5;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+list.results-list row.result-row:selected .row-title {
+  color: #F5A623;
+}
+
+.row-subtitle {
+  color: #A1A1AA;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+}
+
+list.results-list row.result-row.calc-row .row-title,
+list.results-list row.result-row.calc-row .row-subtitle {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.row-category {
+  color: #A1A1AA;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+}
+
+.app-icon {
+  color: #A1A1AA;
+}
+
+.glyph-tile {
+  background-color: #121214;
+  border: 1px solid #222226;
+  border-radius: 6px;
+}
+
+.emoji-glyph {
+  color: #F4F4F5;
+  font-size: 20px;
+}
+
+.results-scroll.no-divider {
+  border-top: none;
+  padding-top: 0;
+}
+
+.inline-output-section {
+  border-top: 1px solid #222226;
+  padding-top: 8px;
+  margin-bottom: 8px;
+}
+
+.inline-output-scroll {
+  background-color: #121214;
+  border: 1px solid #222226;
+  border-radius: 8px;
+}
+
+.inline-output {
+  color: #F4F4F5;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 14px;
+  line-height: 1.57;
+  padding: 12px 16px;
+}
+"##;
+
+    #[test]
+    fn theme_render_matches_golden_default_css() {
+        let rendered = render_css(include_str!("style.css"), &Theme::default());
+        assert_eq!(rendered, ORIGINAL_CSS);
+    }
+
+    #[test]
+    fn theme_accent_override_replaces_every_amber() {
+        let mut theme = Theme::default();
+        theme.colors.accent = "#00FF88".to_string();
+        let rendered = render_css(include_str!("style.css"), &theme);
+        assert!(!rendered.contains("#F5A623"));
+        assert!(rendered.contains("#00FF88"));
+    }
+
+    #[test]
+    fn theme_rejects_css_injection_in_colors() {
+        let (config, warnings) = parse_config(
+            "{\"theme\":{\"colors\":{\"accent\":\"red; } window { display: none\",\"background\":\"#12\"}}}",
+            None,
+        );
+        assert_eq!(config.theme.colors.accent, "#F5A623");
+        assert_eq!(config.theme.colors.background, "#0B0B0C");
+        assert!(warnings.iter().any(|w| w.contains("theme.colors.accent")));
+        let rendered = render_css("a{color:{{accent}};}", &config.theme);
+        assert_eq!(rendered, "a{color:#F5A623;}");
+    }
+
+    #[test]
+    fn theme_rejects_unsafe_font_family() {
+        for font in ["", "A;B", "A{B}", "x".repeat(65).as_str()] {
+            let json = format!("{{\"theme\":{{\"fonts\":{{\"sans\":\"{font}\"}}}}}}");
+            let (config, warnings) = parse_config(&json, None);
+            assert_eq!(config.theme.fonts.sans, "Inter", "for {font:?}");
+            assert!(
+                warnings.iter().any(|w| w.contains("theme.fonts.sans")),
+                "for {font:?}"
+            );
+        }
+        let rendered = render_css(include_str!("style.css"), &Theme::default());
+        assert!(rendered.contains("\"Inter\", sans-serif"));
+        assert!(rendered.contains("\"JetBrains Mono\", monospace"));
+    }
+
+    #[test]
+    fn theme_radius_mapping_uses_small_variant() {
+        let mut theme = Theme::default();
+        theme.radius = 12;
+        let rendered = render_css(include_str!("style.css"), &theme);
+        assert!(rendered.contains("border-radius: 12px;"));
+        assert!(rendered.contains("border-radius: 10px;"));
+        theme.radius = 1;
+        let rendered = render_css(include_str!("style.css"), &theme);
+        assert!(rendered.contains("border-radius: 1px;"));
+        assert!(rendered.contains("border-radius: 0px;"));
+    }
+
+    #[test]
+    fn theme_render_leaves_no_placeholders() {
+        let (config, _) = parse_config(
+            "{\"theme\":{\"colors\":{\"accent\":\"#00FF88\"},\"radius\":4}}",
+            None,
+        );
+        let rendered = render_css(include_str!("style.css"), &config.theme);
+        assert!(!rendered.contains("{{"));
+        assert!(!rendered.contains("}}"));
+    }
+}

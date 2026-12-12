@@ -101,6 +101,42 @@ The script file must be executable. By default the launcher reads `~/.dotfiles/b
 | `TERMINAL` | Terminal used for scripts with `terminal true`. Defaults to `ghostty`. |
 | `GSK_RENDERER=cairo` | Draws on the CPU. Starts faster on the maintainer's machine; see [`docs/MVP-SCOPE.md`](docs/MVP-SCOPE.md) for the measurements. |
 
+### Configuration
+
+Optional file `$XDG_CONFIG_HOME/noir-launcher/config.json`, fallback `~/.config/noir-launcher/config.json`. A missing file means defaults with no setup. The file is read once at startup; a running daemon picks changes up after a restart. Invalid JSON or an invalid value falls back to the default for that key and prints one warning line to stderr. Unknown keys are ignored. Every key is optional.
+
+Precedence is environment variable, then config, then default: `NOIR_LAUNCHER_SCRIPT_DIRS` and `TERMINAL` keep working and win over the file when set (an empty `TERMINAL` counts as unset).
+
+```json
+{
+  "window": { "width": 640, "top_margin": 280, "max_results": 8 },
+  "terminal": "ghostty",
+  "script_dirs": ["~/.dotfiles/bin/utils"],
+  "theme": {
+    "colors": {
+      "background": "#0B0B0C", "accent": "#F5A623", "surface": "#121214",
+      "selected": "#18181B", "border": "#222226",
+      "foreground": "#F4F4F5", "muted": "#A1A1AA"
+    },
+    "fonts": { "sans": "Inter", "mono": "JetBrains Mono" },
+    "radius": 8
+  }
+}
+```
+
+| Key | Default | Range or rule |
+|---|---|---|
+| `window.width` | `640` | `320` to `1600` |
+| `window.top_margin` | `280` | `0` to `2000` |
+| `window.max_results` | `8` | `1` to `20`; caps ranking only, the list still scrolls |
+| `terminal` | `"ghostty"` | One word of letters, digits, `.`, `_`, `/` or `-` |
+| `script_dirs` | The four default directories | Non-empty array of absolute or `~/` paths; `~` expands to `$HOME` |
+| `theme.colors.*` | Terminal Noir Noir values above | `#RRGGBB` or `#RRGGBBAA` |
+| `theme.fonts.sans`, `theme.fonts.mono` | `"Inter"`, `"JetBrains Mono"` | Letters, digits, spaces, `-` and `_`, up to 64 chars; the CSS keeps `sans-serif` and `monospace` fallbacks |
+| `theme.radius` | `8` | `0` to `24`; the box, result rows and output block use it, the badge and glyph tile use it minus 2 (floor 0) |
+
+A full example lives in [`examples/config.json`](examples/config.json).
+
 ## Development
 
 ```sh
@@ -118,6 +154,7 @@ cargo test
 - **Clipboard:** Enter on a calculator result sends that value to `wl-copy` on the local Wayland clipboard.
 - **Commands:** the launcher uses `setsid -f` to start apps and scripts as your user. It runs a `.desktop` file's `Exec` line through `sh -c` after removing field codes. Entries that request a terminal run through `TERMINAL`, which defaults to `ghostty`.
 - **Scripts:** the launcher resolves script paths and configured directories during indexing and again before launch. It checks that the resolved script is inside a configured directory. Use directories and scripts you trust. Launched scripts have the same permissions as your user.
+- **Config file:** `config.json` is local and read-only; the launcher never writes it. Every value is validated before use and anything invalid falls back to the default. `script_dirs` widens what the launcher may execute, so only point it at directories you trust.
 - **Usage data:** local launch counts record app commands and script paths in `$XDG_STATE_HOME/noir-launcher/usage.tsv`. The fallback is `~/.local/state/noir-launcher/usage.tsv`. The launcher uses this file to break search ties.
 - **Reporting:** see [SECURITY.md](SECURITY.md).
 

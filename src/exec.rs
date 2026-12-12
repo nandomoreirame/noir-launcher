@@ -3,8 +3,21 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::config;
 use crate::scripts::validated_script_path;
 use crate::search::{EntryKind, SearchItem};
+
+/// Picks the terminal for `terminal: true` scripts: `TERMINAL` wins when set
+/// and non-empty, then the config file, then the `ghostty` default.
+fn resolve_terminal(env: Option<&str>, config: Option<&str>) -> String {
+    if let Some(terminal) = env.filter(|value| !value.is_empty()) {
+        return terminal.to_string();
+    }
+    if let Some(terminal) = config {
+        return terminal.to_string();
+    }
+    "ghostty".to_string()
+}
 
 #[derive(PartialEq, Eq)]
 pub enum Execution {
@@ -105,7 +118,10 @@ fn spawn_command(cmd: &str, terminal: bool) -> Execution {
     let mut command = Command::new("setsid");
     command.arg("-f");
     if terminal {
-        let term = env::var("TERMINAL").unwrap_or_else(|_| "ghostty".to_string());
+        let term = resolve_terminal(
+            env::var("TERMINAL").ok().as_deref(),
+            Some(config::get().terminal.as_str()),
+        );
         command.arg(term).arg("-e");
     }
     if command
@@ -183,6 +199,18 @@ mod tests {
                 None => std::env::remove_var("NOIR_LAUNCHER_SCRIPT_DIRS"),
             }
         }
+    }
+
+    #[test]
+    fn resolve_terminal_prefers_env_then_config_then_default() {
+        assert_eq!(
+            resolve_terminal(Some("alacritty"), Some("kitty")),
+            "alacritty"
+        );
+        assert_eq!(resolve_terminal(Some(""), Some("kitty")), "kitty");
+        assert_eq!(resolve_terminal(None, Some("kitty")), "kitty");
+        assert_eq!(resolve_terminal(None, None), "ghostty");
+        assert_eq!(resolve_terminal(Some(""), None), "ghostty");
     }
 
     #[test]

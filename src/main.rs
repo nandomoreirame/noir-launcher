@@ -1,5 +1,6 @@
 mod calc;
 mod cli;
+mod config;
 mod desktop;
 mod dmenu;
 mod emojis;

@@ -17,24 +17,22 @@ use gtk4::{
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
+use crate::config;
 use crate::desktop::{load_desktop_apps, DesktopApp};
 use crate::dmenu::DmenuEntry;
 use crate::exec::{execute_item, run_inline_script, Execution};
-use crate::icons::{
-    app_icon, glyph_by_name, glyph_for, glyph_image, Glyph, GLYPH_ACCENT, GLYPH_MUTED,
-};
+use crate::icons::{app_icon, glyph_by_name, glyph_for, glyph_image, Glyph};
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
 use crate::usage::{state_file, usage_key, UsageStore};
 
 use crate::visibility::Visibility;
 
-const MAX_VISIBLE_RESULTS: usize = 8;
 const MAX_DMENU_ROWS: usize = 50;
 
 /// Builds a layer-shell overlay window with the shared Terminal Noir setup:
 /// centered overlay, exclusive keyboard focus, amber box dimensions.
-fn layer_window(app: &Application, width: i32) -> ApplicationWindow {
+fn layer_window(app: &Application, width: i32, top_margin: i32) -> ApplicationWindow {
     load_css();
     let window = ApplicationWindow::builder()
         .application(app)
@@ -49,7 +47,7 @@ fn layer_window(app: &Application, width: i32) -> ApplicationWindow {
     window.set_keyboard_mode(KeyboardMode::OnDemand);
     window.set_namespace(Some("noir-launcher"));
     window.set_anchor(Edge::Top, true);
-    window.set_margin(Edge::Top, 280);
+    window.set_margin(Edge::Top, top_margin);
     window
 }
 
@@ -207,6 +205,7 @@ fn inspect_command_line(arguments: &[OsString], environ: &[OsString]) -> Command
 
 /// Runs the primary GTK application and forwards subsequent invocations to it.
 pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
+    config::get();
     let bench = env::var("NOIR_LAUNCHER_BENCH").as_deref() == Ok("1");
     let log = env::var("NOIR_LAUNCHER_LOG").as_deref() == Ok("1");
     let flags = if bench {
@@ -325,6 +324,7 @@ pub fn run_dmenu(
     on_delete: Option<String>,
 ) -> glib::ExitCode {
     use std::io::Read as _;
+    config::get();
     let mut input = String::new();
     if std::io::stdin().read_to_string(&mut input).is_err() {
         eprintln!("noir-launcher: could not read stdin");
@@ -343,8 +343,11 @@ pub fn run_dmenu(
         let lines = Rc::clone(&lines);
         let exit_code = Rc::clone(&exit_code);
         app.connect_activate(move |app| {
-            load_css();
-            let window = layer_window(app, 640);
+            let window = layer_window(
+                app,
+                config::get().window.width as i32,
+                config::get().window.top_margin as i32,
+            );
             let seen_active = Rc::new(Cell::new(false));
 
             let container = GtkBox::new(Orientation::Vertical, 0);
@@ -602,7 +605,10 @@ fn populate_dmenu_list(list_box: &ListBox, entries: &[DmenuEntry]) {
         let row = ListBoxRow::new();
         if let Some(glyph) = entry.icon.as_deref().and_then(glyph_by_name) {
             let row_box = GtkBox::new(Orientation::Horizontal, 12);
-            row_box.append(&build_glyph_tile(glyph, GLYPH_MUTED));
+            row_box.append(&build_glyph_tile(
+                glyph,
+                config::get().theme.colors.muted.as_str(),
+            ));
             row_box.append(&title);
             row.set_child(Some(&row_box));
         } else {
@@ -642,7 +648,11 @@ fn build_window(
     let inline_script: Rc<RefCell<Option<InlineScript>>> = Rc::new(RefCell::new(None));
     let inline_generation: Rc<Cell<u64>> = Rc::new(Cell::new(0));
 
-    let window = layer_window(app, 640);
+    let window = layer_window(
+        app,
+        config::get().window.width as i32,
+        config::get().window.top_margin as i32,
+    );
 
     let container = GtkBox::new(Orientation::Vertical, 0);
     container.add_css_class("launcher-box");
@@ -837,9 +847,15 @@ fn build_window(
             let catalog = catalog.borrow();
             let usage = usage.borrow();
             let ranked = match submenu {
-                Some(ref cat) => submenu_entries(query, cat, &catalog, MAX_VISIBLE_RESULTS, &usage),
+                Some(ref cat) => submenu_entries(
+                    query,
+                    cat,
+                    &catalog,
+                    config::get().window.max_results,
+                    &usage,
+                ),
                 None if query.trim().is_empty() => top_level_entries(&catalog),
-                None => rank_items(query, &catalog, MAX_VISIBLE_RESULTS, &usage),
+                None => rank_items(query, &catalog, config::get().window.max_results, &usage),
             };
             populate_list(&list_box, &ranked);
             *current_results.borrow_mut() = ranked;
@@ -1142,10 +1158,11 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             label.set_valign(gtk4::Align::Center);
             icon_slot.set_center_widget(Some(&label));
         } else if let Some(glyph) = glyph_for(&item.kind) {
+            let colors = &config::get().theme.colors;
             let color = if matches!(item.kind, EntryKind::Calc { .. }) {
-                GLYPH_ACCENT
+                colors.accent.as_str()
             } else {
-                GLYPH_MUTED
+                colors.muted.as_str()
             };
             icon_slot.set_center_widget(Some(&build_glyph_tile(glyph, color)));
         }
@@ -1220,8 +1237,10 @@ fn move_selection(list_box: &ListBox, delta: i32) {
 }
 
 fn load_css() {
+    let css = config::render_css(include_str!("style.css"), &config::get().theme);
+    debug_assert!(!css.contains("{{"));
     let provider = CssProvider::new();
-    provider.load_from_data(include_str!("style.css"));
+    provider.load_from_data(&css);
     if let Some(display) = gdk::Display::default() {
         gtk4::style_context_add_provider_for_display(
             &display,

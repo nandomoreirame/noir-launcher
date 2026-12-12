@@ -1,0 +1,18 @@
+{
+  "window": { "width": 640, "top_margin": 280, "max_results": 8 },
+  "terminal": "ghostty",
+  "script_dirs": ["~/.dotfiles/bin/utils"],
+  "theme": {
+    "colors": {
+      "background": "#0B0B0C",
+      "accent": "#F5A623",
+      "surface": "#121214",
+      "selected": "#18181B",
+      "border": "#222226",
+      "foreground": "#F4F4F5",
+      "muted": "#A1A1AA"
+    },
+    "fonts": { "sans": "Inter", "mono": "JetBrains Mono" },
+    "radius": 8
+  }
+}

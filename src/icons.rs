@@ -8,8 +8,6 @@ use crate::search::EntryKind;
 
 const APP_ICON_SIZE: i32 = 28;
 const GLYPH_SIZE: i32 = 18;
-pub const GLYPH_MUTED: &str = "#A1A1AA";
-pub const GLYPH_ACCENT: &str = "#F5A623";
 const FALLBACK_ICON: &str = "application-x-executable";
 
 #[derive(Debug, PartialEq, Eq)]

@@ -96,10 +96,36 @@ fn script_dirs(home: Option<&Path>, override_value: Option<&OsStr>) -> Vec<PathB
     ]
 }
 
+/// Picks the script directories: `NOIR_LAUNCHER_SCRIPT_DIRS` wins when set
+/// (even empty, which disables scripts), then the config file, then the
+/// default dotfiles directories.
+fn resolve_script_dirs(
+    env: Option<&OsStr>,
+    config: Option<&[PathBuf]>,
+    defaults: Vec<PathBuf>,
+) -> Vec<PathBuf> {
+    if let Some(value) = env {
+        return env::split_paths(value)
+            .filter(|path| !path.as_os_str().is_empty())
+            .collect();
+    }
+    if let Some(dirs) = config {
+        return dirs.to_vec();
+    }
+    defaults
+}
+
 fn configured_script_dirs() -> Vec<PathBuf> {
     let home = env::var_os("HOME").filter(|value| !value.is_empty());
+    let home = home.as_deref().map(Path::new);
     let override_value = env::var_os("NOIR_LAUNCHER_SCRIPT_DIRS");
-    script_dirs(home.as_deref().map(Path::new), override_value.as_deref())
+    let defaults = script_dirs(home, None);
+    let config = crate::config::get();
+    resolve_script_dirs(
+        override_value.as_deref(),
+        config.script_dirs.as_deref(),
+        defaults,
+    )
 }
 
 /// Scans the configured directories for scripts annotated with `# @launcher.title`.
@@ -257,6 +283,24 @@ mod tests {
         fs::remove_file(&alias).unwrap();
         symlink(&outside, &alias).unwrap();
         assert!(resolve_script_path(&roots, indexed_path).is_none());
+    }
+
+    #[test]
+    fn resolve_script_dirs_prefers_env_then_config_then_defaults() {
+        let defaults = vec![PathBuf::from("/defaults")];
+        let config = vec![PathBuf::from("/config")];
+        assert_eq!(
+            resolve_script_dirs(Some(OsStr::new("/a:/b")), Some(&config), defaults.clone()),
+            [PathBuf::from("/a"), PathBuf::from("/b")]
+        );
+        assert!(
+            resolve_script_dirs(Some(OsStr::new("")), Some(&config), defaults.clone()).is_empty()
+        );
+        assert_eq!(
+            resolve_script_dirs(None, Some(&config), defaults.clone()),
+            config
+        );
+        assert_eq!(resolve_script_dirs(None, None, defaults.clone()), defaults);
     }
 
     #[test]

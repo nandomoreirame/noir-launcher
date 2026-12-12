@@ -3,19 +3,19 @@ window {
 }
 
 .launcher-box {
-  background-color: #0B0B0C;
-  border: 2px solid #F5A623;
-  border-radius: 8px;
+  background-color: {{background}};
+  border: 2px solid {{accent}};
+  border-radius: {{radius}}px;
   padding: 12px 18px;
 }
 
 .submenu-badge {
-  color: #F5A623;
-  background-color: #18181B;
-  border: 1px solid #222226;
-  border-radius: 6px;
+  color: {{accent}};
+  background-color: {{selected}};
+  border: 1px solid {{border}};
+  border-radius: {{radius_small}}px;
   padding: 2px 8px;
-  font-family: "Inter", sans-serif;
+  font-family: "{{font_sans}}", sans-serif;
   font-size: 12px;
   font-weight: 600;
   margin-right: 8px;
@@ -24,9 +24,9 @@ window {
 entry.search-input {
   background: transparent;
   background-color: transparent;
-  color: #F4F4F5;
-  caret-color: #F5A623;
-  font-family: "Inter", sans-serif;
+  color: {{foreground}};
+  caret-color: {{accent}};
+  font-family: "{{font_sans}}", sans-serif;
   font-size: 16px;
   border: none;
   outline: none;
@@ -40,7 +40,7 @@ entry.search-input text {
 }
 
 entry.search-input placeholder {
-  color: #A1A1AA;
+  color: {{muted}};
   opacity: 1;
 }
 
@@ -49,7 +49,7 @@ entry.search-input placeholder {
   /* GTK leaves 8px under the list; the Paper design closes the box after 12px of padding. */
   margin-bottom: -8px;
   margin-top: 0;
-  border-top: 1px solid #222226;
+  border-top: 1px solid {{border}};
   padding-top: 8px;
 }
 
@@ -59,7 +59,7 @@ list.results-list {
 
 list.results-list row.result-row {
   background: transparent;
-  border-radius: 8px;
+  border-radius: {{radius}}px;
   min-height: 40px;
   padding: 0 10px;
 }
@@ -69,49 +69,49 @@ list.results-list row.result-row + row.result-row {
 }
 
 list.results-list row.result-row:selected {
-  background-color: #18181B;
+  background-color: {{selected}};
 }
 
 .row-title {
-  color: #F4F4F5;
-  font-family: "Inter", sans-serif;
+  color: {{foreground}};
+  font-family: "{{font_sans}}", sans-serif;
   font-size: 14px;
   font-weight: 600;
 }
 
 list.results-list row.result-row:selected .row-title {
-  color: #F5A623;
+  color: {{accent}};
 }
 
 .row-subtitle {
-  color: #A1A1AA;
-  font-family: "Inter", sans-serif;
+  color: {{muted}};
+  font-family: "{{font_sans}}", sans-serif;
   font-size: 12px;
 }
 
 list.results-list row.result-row.calc-row .row-title,
 list.results-list row.result-row.calc-row .row-subtitle {
-  font-family: "JetBrains Mono", monospace;
+  font-family: "{{font_mono}}", monospace;
 }
 
 .row-category {
-  color: #A1A1AA;
-  font-family: "Inter", sans-serif;
+  color: {{muted}};
+  font-family: "{{font_sans}}", sans-serif;
   font-size: 12px;
 }
 
 .app-icon {
-  color: #A1A1AA;
+  color: {{muted}};
 }
 
 .glyph-tile {
-  background-color: #121214;
-  border: 1px solid #222226;
-  border-radius: 6px;
+  background-color: {{surface}};
+  border: 1px solid {{border}};
+  border-radius: {{radius_small}}px;
 }
 
 .emoji-glyph {
-  color: #F4F4F5;
+  color: {{foreground}};
   font-size: 20px;
 }
 
@@ -121,20 +121,20 @@ list.results-list row.result-row.calc-row .row-subtitle {
 }
 
 .inline-output-section {
-  border-top: 1px solid #222226;
+  border-top: 1px solid {{border}};
   padding-top: 8px;
   margin-bottom: 8px;
 }
 
 .inline-output-scroll {
-  background-color: #121214;
-  border: 1px solid #222226;
-  border-radius: 8px;
+  background-color: {{surface}};
+  border: 1px solid {{border}};
+  border-radius: {{radius}}px;
 }
 
 .inline-output {
-  color: #F4F4F5;
-  font-family: "JetBrains Mono", monospace;
+  color: {{foreground}};
+  font-family: "{{font_mono}}", monospace;
   font-size: 14px;
   line-height: 1.57;
   padding: 12px 16px;
