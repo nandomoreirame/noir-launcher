@@ -28,6 +28,9 @@ use crate::visibility::Visibility;
 
 const MAX_VISIBLE_RESULTS: usize = 8;
 
+/// Shared handle to the window's mode-exit helper, filled once the window exists.
+type ExitSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+
 /// A dotfiles script that answers inline: typing runs it and lists stdout rows.
 #[derive(Clone)]
 struct InlineScript {
@@ -160,6 +163,7 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
 
     let entry_slot: Rc<RefCell<Option<Entry>>> = Rc::new(RefCell::new(None));
     let pending_query: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let exit_modes_slot: ExitSlot = Rc::new(RefCell::new(None));
 
     // Only the primary instance emits `startup`; it stays alive while the window is hidden.
     app.connect_startup(|app| std::mem::forget(app.hold()));
@@ -169,6 +173,7 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.connect_command_line({
         let entry_slot = Rc::clone(&entry_slot);
         let pending_query = Rc::clone(&pending_query);
+        let exit_modes_slot = Rc::clone(&exit_modes_slot);
         move |app, command_line| {
             let request = inspect_command_line(&command_line.arguments(), &command_line.environ());
             if !request.background {
@@ -178,7 +183,7 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
                 app.activate();
             } else if app.windows().is_empty() {
                 load_css();
-                build_window(app, log, &entry_slot);
+                build_window(app, log, &entry_slot, &exit_modes_slot);
             }
             0
         }
@@ -186,14 +191,18 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
             load_css();
-            build_window(app, log, &entry_slot).upcast()
+            build_window(app, log, &entry_slot, &exit_modes_slot).upcast()
         });
         if let Some(query) = pending_query.borrow_mut().take() {
             window.present();
+            let exit = exit_modes_slot.borrow().clone();
+            if let Some(exit) = exit {
+                exit();
+            }
             if let Some(entry) = entry_slot.borrow().as_ref() {
                 entry.set_text(&query);
-                entry.set_position(-1);
                 entry.grab_focus();
+                entry.set_position(-1);
             }
         } else {
             let visibility = if window.is_visible() {
@@ -224,6 +233,7 @@ fn build_window(
     app: &Application,
     log: bool,
     entry_slot: &Rc<RefCell<Option<Entry>>>,
+    exit_modes_slot: &ExitSlot,
 ) -> ApplicationWindow {
     let catalog = Rc::new(RefCell::new(build_catalog()));
     let state_home = env::var_os("XDG_STATE_HOME");
@@ -309,6 +319,8 @@ fn build_window(
             submenu_badge.set_visible(false);
         })
     };
+
+    *exit_modes_slot.borrow_mut() = Some(exit_modes.clone());
 
     let refresh_list = {
         let catalog = Rc::clone(&catalog);
