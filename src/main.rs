@@ -1,6 +1,7 @@
 mod calc;
 mod cli;
 mod desktop;
+mod dmenu;
 mod emojis;
 mod exec;
 mod icons;
@@ -35,5 +36,9 @@ fn main() -> gtk4::glib::ExitCode {
         cli::Mode::Background => ui::run(start_time, &["noir-launcher", "--background"]),
         cli::Mode::Script(name) => ui::run(start_time, &["noir-launcher", "--script", &name]),
         cli::Mode::Emoji => ui::run(start_time, &["noir-launcher", "--emoji"]),
+        cli::Mode::Dmenu {
+            placeholder,
+            prompt,
+        } => ui::run_dmenu(start_time, placeholder, prompt),
     }
 }

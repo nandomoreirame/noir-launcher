@@ -9,6 +9,11 @@ pub enum Mode {
     Emoji,
     /// Show the window with an inline output script open.
     Script(String),
+    /// Pick one stdin line through a standalone window.
+    Dmenu {
+        placeholder: Option<String>,
+        prompt: Option<String>,
+    },
     Help,
     Version,
 }
@@ -17,7 +22,7 @@ pub enum Mode {
 pub struct UsageError(pub String);
 
 pub const USAGE: &str =
-    "Usage: noir-launcher [--background] [--emoji] [--script NAME] [--help] [--version]
+    "Usage: noir-launcher [--background] [--emoji] [--script NAME] [--dmenu] [--help] [--version]
 
 A small Wayland launcher. Run it to show or hide the window.
 
@@ -25,6 +30,9 @@ Options:
   --background  start the resident process with the window hidden
   --emoji       show the window with the emoji picker query started
   --script NAME show the window with the inline output script NAME open
+  --dmenu       pick one stdin line through a standalone window
+  --placeholder TEXT  entry hint for --dmenu
+  --prompt TEXT badge title for --dmenu
   -h, --help    print this help and exit
   --version     print the version and exit";
 
@@ -32,10 +40,24 @@ pub fn version_line() -> String {
     format!("noir-launcher {}", env!("CARGO_PKG_VERSION"))
 }
 
-fn script_value(value: Option<String>) -> Result<String, UsageError> {
+fn flag_value(value: Option<String>, flag: &str) -> Result<String, UsageError> {
     match value {
         Some(value) if !value.trim().is_empty() => Ok(value),
-        _ => Err(UsageError("missing value for --script".to_string())),
+        _ => Err(UsageError(format!("missing value for {flag}"))),
+    }
+}
+
+/// Matches `--flag value` and `--flag=value` against one argument, sharing
+/// the missing and empty value errors across value flags.
+fn match_flag_value<I>(args: &mut I, flag: &str, arg: &str) -> Option<Result<String, UsageError>>
+where
+    I: Iterator<Item = String>,
+{
+    if arg == flag {
+        Some(flag_value(args.next(), flag))
+    } else {
+        arg.strip_prefix(format!("{flag}=").as_str())
+            .map(|value| flag_value(Some(value.to_string()), flag))
     }
 }
 
@@ -48,27 +70,49 @@ where
     let mut emoji = false;
     let mut help = false;
     let mut version = false;
+    let mut dmenu = false;
     let mut script: Option<String> = None;
+    let mut placeholder: Option<String> = None;
+    let mut prompt: Option<String> = None;
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--background" => background = true,
             "--emoji" => emoji = true,
+            "--dmenu" => dmenu = true,
             "-h" | "--help" => help = true,
             "--version" => version = true,
-            "--script" => script = Some(script_value(args.next())?),
-            other => match other.strip_prefix("--script=") {
-                Some(value) => script = Some(script_value(Some(value.to_string()))?),
-                None => return Err(UsageError(format!("unknown option: {other}"))),
-            },
+            other => {
+                if let Some(result) = match_flag_value(&mut args, "--script", other) {
+                    script = Some(result?);
+                } else if let Some(result) = match_flag_value(&mut args, "--placeholder", other) {
+                    placeholder = Some(result?);
+                } else if let Some(result) = match_flag_value(&mut args, "--prompt", other) {
+                    prompt = Some(result?);
+                } else {
+                    return Err(UsageError(format!("unknown option: {other}")));
+                }
+            }
         }
     }
-    Ok(if help {
-        Mode::Help
-    } else if version {
-        Mode::Version
-    } else if background {
+    if help {
+        return Ok(Mode::Help);
+    }
+    if version {
+        return Ok(Mode::Version);
+    }
+    if (placeholder.is_some() || prompt.is_some()) && !dmenu {
+        return Err(UsageError(
+            "--placeholder and --prompt need --dmenu".to_string(),
+        ));
+    }
+    Ok(if background {
         Mode::Background
+    } else if dmenu {
+        Mode::Dmenu {
+            placeholder,
+            prompt,
+        }
     } else if let Some(name) = script {
         Mode::Script(name)
     } else if emoji {
@@ -147,6 +191,81 @@ mod tests {
         assert_eq!(
             parse(&["--script", "Translate", "--background"]),
             Ok(Mode::Background)
+        );
+    }
+
+    #[test]
+    fn dmenu_flag_selects_the_dmenu_mode() {
+        assert_eq!(
+            parse(&["--dmenu"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None,
+            })
+        );
+        assert!(super::USAGE.contains("--dmenu"));
+    }
+
+    #[test]
+    fn dmenu_takes_placeholder_and_prompt_in_both_forms() {
+        assert_eq!(
+            parse(&["--dmenu", "--placeholder", "Search", "--prompt", "Pick"]),
+            Ok(Mode::Dmenu {
+                placeholder: Some("Search".to_string()),
+                prompt: Some("Pick".to_string()),
+            })
+        );
+        assert_eq!(
+            parse(&["--dmenu", "--placeholder=Search", "--prompt=Pick"]),
+            Ok(Mode::Dmenu {
+                placeholder: Some("Search".to_string()),
+                prompt: Some("Pick".to_string()),
+            })
+        );
+    }
+
+    #[test]
+    fn dmenu_values_must_not_be_empty_or_missing() {
+        assert!(parse(&["--dmenu", "--placeholder"]).is_err());
+        assert!(parse(&["--dmenu", "--placeholder", ""]).is_err());
+        assert!(parse(&["--dmenu", "--placeholder="]).is_err());
+        assert!(parse(&["--dmenu", "--prompt", "  "]).is_err());
+    }
+
+    #[test]
+    fn placeholder_and_prompt_need_dmenu() {
+        assert!(parse(&["--placeholder", "Search"]).is_err());
+        assert!(parse(&["--prompt", "Pick", "--emoji"]).is_err());
+        assert_eq!(
+            parse(&["--placeholder", "Search", "--help"]),
+            Ok(Mode::Help)
+        );
+        assert_eq!(parse(&["--prompt", "Pick", "--version"]), Ok(Mode::Version));
+    }
+
+    #[test]
+    fn dmenu_sits_between_background_and_script() {
+        assert_eq!(parse(&["--dmenu", "--background"]), Ok(Mode::Background));
+        assert_eq!(
+            parse(&["--dmenu", "--script", "Translate"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None
+            })
+        );
+        assert_eq!(
+            parse(&["--script", "Translate", "--dmenu"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None
+            })
+        );
+        assert_eq!(
+            parse(&["--dmenu", "--emoji"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None,
+            })
         );
     }
 

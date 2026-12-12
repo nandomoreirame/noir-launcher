@@ -280,6 +280,15 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.run_with_args(initial_args)
 }
 
+/// Runs the standalone stdin picker as its own process (Task 2 builds this).
+pub fn run_dmenu(
+    _start_time: Instant,
+    _placeholder: Option<String>,
+    _prompt: Option<String>,
+) -> glib::ExitCode {
+    todo!("Task 2 implements the dmenu picker window")
+}
+
 fn build_window(
     app: &Application,
     log: bool,
