@@ -1,7 +1,7 @@
 //! Settings loaded from `~/.config/noir-launcher/config.json`.
 
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 const MIN_WIDTH: i64 = 320;
 const MAX_WIDTH: i64 = 1600;
@@ -430,10 +430,35 @@ pub fn render_css(template: &str, theme: &Theme) -> String {
         .replace("{{radius_small}}", &radius_small.to_string())
 }
 
-/// Returns the process-wide config, loaded once.
+fn slot() -> &'static RwLock<&'static Config> {
+    static SLOT: OnceLock<RwLock<&'static Config>> = OnceLock::new();
+    SLOT.get_or_init(|| RwLock::new(Box::leak(Box::new(load()))))
+}
+
+/// Stores `next` in `slot` and returns it. The old value stays allocated
+/// because callers may still hold a `&'static Config`; a reload is rare and
+/// the struct is small.
+fn swap(slot: &RwLock<&'static Config>, next: Config) -> &'static Config {
+    let leaked: &'static Config = Box::leak(Box::new(next));
+    match slot.write() {
+        Ok(mut guard) => *guard = leaked,
+        Err(poisoned) => *poisoned.into_inner() = leaked,
+    }
+    leaked
+}
+
+/// Returns the current process-wide config: loaded on first use and replaced by `reload`.
 pub fn get() -> &'static Config {
-    static CONFIG: OnceLock<Config> = OnceLock::new();
-    CONFIG.get_or_init(load)
+    match slot().read() {
+        Ok(guard) => *guard,
+        Err(poisoned) => *poisoned.into_inner(),
+    }
+}
+
+/// Reads `config.json` again and makes it the current config. Invalid values fall back
+/// to defaults and print a warning, exactly as at startup.
+pub fn reload() -> &'static Config {
+    swap(slot(), load())
 }
 
 #[cfg(test)]
@@ -600,6 +625,26 @@ mod tests {
         assert_eq!(config.theme.colors.accent, "#00FF88");
         assert_eq!(config.theme.fonts.sans, "Noto Sans");
         assert_eq!(config.theme.radius, 12);
+    }
+
+    #[test]
+    fn swap_replaces_the_stored_config_and_returns_it() {
+        let slot: RwLock<&'static Config> = RwLock::new(Box::leak(Box::new(Config::default())));
+        let mut next = Config::default();
+        next.window.width = 777;
+
+        let stored = swap(&slot, next);
+
+        assert_eq!(stored.window.width, 777);
+        assert_eq!(slot.read().unwrap().window.width, 777);
+    }
+
+    #[test]
+    fn parse_after_edit_reflects_the_new_value() {
+        let (first, _) = parse_config("{\"window\":{\"width\":700}}", None);
+        let (second, _) = parse_config("{\"window\":{\"width\":900}}", None);
+        assert_eq!(first.window.width, 700);
+        assert_eq!(second.window.width, 900);
     }
 
     #[test]
