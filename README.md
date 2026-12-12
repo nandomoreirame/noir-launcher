@@ -35,6 +35,8 @@ sh scripts/install.sh
 
 The installer builds the release binary and copies two files into `~/.local/bin`: `noir-launcher` and `noir-launcher-toggle`. Pass `--prefix DIR` to install under another directory, or `--skip-build` to copy an existing release build. Run `sh scripts/install.sh --uninstall` to remove both files.
 
+Optionally, run `sh install-scripts.sh` to install the bundled helper scripts from `bin/` (`clip-pick`, `clip-clear`, `translate`, `obsidian-note`) into `~/.local/bin` and `~/.local/share/noir-launcher/scripts` (use `sh install-scripts.sh --uninstall` to remove them).
+
 Run `noir-launcher-toggle` to start the resident process and show the window. Run it again to hide the window.
 
 ## Usage
@@ -89,7 +91,7 @@ Add a header comment near the top of a script, within its first 40 lines:
 
 An output script answers inline instead of launching once. With `# @launcher.output true`, pressing Enter on the script opens a prompt with the script title in the badge; typing runs the script with the typed text as its argument after a short pause, the whole stdout shows in an output block above a `Copy result` row, and every non-empty line is kept. Press Enter to copy the entire output, Esc to leave the prompt. Run `noir-launcher --script Translate` (or `noir-launcher-toggle --script Translate`) to open straight in the prompt of the output script with that title, which suits a dedicated shortcut. A translator script is the canonical example: it queries an API with the typed phrase and prints the translation, so the launcher lists it for copying.
 
-The script file must be executable. By default the launcher reads `~/.dotfiles/bin/sys`, `~/.dotfiles/bin/utils` and `~/.dotfiles/configs/launcher/scripts`. Set `NOIR_LAUNCHER_SCRIPT_DIRS` to a colon-separated list of directories to read others instead.
+The script file must be executable. By default the launcher reads `~/.dotfiles/bin/sys`, `~/.dotfiles/bin/utils`, `~/.dotfiles/configs/launcher/scripts` and `~/.local/share/noir-launcher/scripts`. Set `NOIR_LAUNCHER_SCRIPT_DIRS` to a colon-separated list of directories to read others instead.
 
 ### Environment
 
