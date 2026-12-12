@@ -6,7 +6,7 @@ One Wayland shortcut for apps, quick math and your own dotfiles scripts.
 
 If you open apps, do quick math and run shell scripts throughout the day, Vicinae adds extensions and background features to maintain and trust. A lighter launcher such as Fuzzel opens apps. Calculations and custom scripts still take a trip to the terminal. noir-launcher combines these three jobs and reads script metadata from header comments.
 
-![noir-launcher open over the desktop with the query "spot": a centered box with an amber border lists Spotify first, then other apps and a Scripts menu, each with an icon on the left and its category on the right](docs/design/screenshot.webp)
+![noir-launcher open over the desktop with the query "spot": a centered box with an amber border lists Spotify first, then other apps and a Scripts menu, each with an icon on the left and its category on the right](screenshots/app-search.jpg)
 
 **Status:** alpha. The supported setup is CachyOS with Umbriel. The niri shortcut example is for users with a compatible layer-shell session.
 
@@ -79,9 +79,9 @@ Add a header comment near the top of a script, within its first 40 lines:
 | `category` | no | `Install`, `Webapps`, `System` or `Scripts` (the default). |
 | `keywords` | no | Extra words that match a search. |
 | `terminal` | no | `true` runs the script in a terminal. |
-| `output` | no | `true` answers inline: typing runs the script and lists stdout lines as copyable rows. |
+| `output` | no | `true` answers inline: typing runs the script and shows stdout in an output block with a copy row. |
 
-An output script answers inline instead of launching once. With `# @launcher.output true`, pressing Enter on the script opens a prompt with the script title in the badge; typing runs the script with the typed text as its argument after a short pause, and every non-empty stdout line becomes a row. Press Enter on a row to copy it, Esc to leave the prompt. A translator script is the canonical example: it queries an API with the typed phrase and prints the translation, so the launcher lists it for copying.
+An output script answers inline instead of launching once. With `# @launcher.output true`, pressing Enter on the script opens a prompt with the script title in the badge; typing runs the script with the typed text as its argument after a short pause, the whole stdout shows in an output block above a `Copy result` row, and every non-empty line is kept. Press Enter to copy the entire output, Esc to leave the prompt. Run `noir-launcher --script Translate` (or `noir-launcher-toggle --script Translate`) to open straight in the prompt of the output script with that title, which suits a dedicated shortcut. A translator script is the canonical example: it queries an API with the typed phrase and prints the translation, so the launcher lists it for copying.
 
 The script file must be executable. By default the launcher reads `~/.dotfiles/bin/sys`, `~/.dotfiles/bin/utils` and `~/.dotfiles/configs/launcher/scripts`. Set `NOIR_LAUNCHER_SCRIPT_DIRS` to a colon-separated list of directories to read others instead.
 
