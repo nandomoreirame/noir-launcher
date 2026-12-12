@@ -297,7 +297,6 @@ mod tests {
                 exec: "ghostty".into(),
                 terminal: false,
                 icon: None,
-                webapp: false,
             },
         };
         assert_eq!(usage_key(&item).as_deref(), Some("app:ghostty"));
