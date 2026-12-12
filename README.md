@@ -57,6 +57,12 @@ To make the first key press instant, start the resident process at login with th
 
 Type to search. Press Enter to open the selected item. Press Esc to close.
 
+Pipe stdin into `noir-launcher --dmenu` to pick one line through a standalone window: typing filters the lines, Enter prints the selected line to stdout and exits 0, and Enter with no rows prints the typed text instead. Escape, closing the window or losing focus prints nothing and exits 1. `NOIR_LAUNCHER_DMENU_AUTOPICK=1` picks the first row without typing, for scripts. `--placeholder TEXT` sets the search hint and `--prompt TEXT` titles the badge; both need `--dmenu`:
+
+```sh
+printf 'alpha\nbeta\n' | noir-launcher --dmenu --prompt Clipboard --placeholder "Search clipboard"
+```
+
 Run `noir-launcher --emoji` (or `sh scripts/toggle.sh --emoji`, installed as `noir-launcher-toggle --emoji`) to open with the emoji picker started: the input shows `:` so typing filters emojis and Enter copies the glyph. Bind it to a second shortcut, for example `Mod+Ctrl+E`, for an emoji-only key.
 
 ### Scripts
