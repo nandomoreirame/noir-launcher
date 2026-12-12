@@ -1,3 +1,5 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::Path;
 
 use gtk4::{gdk, gdk_pixbuf::Pixbuf, gio, glib, IconTheme, Image};
@@ -25,7 +27,7 @@ fn classify_icon(value: &str) -> IconSource<'_> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Glyph {
     Package,
     Globe,
@@ -93,8 +95,17 @@ pub fn glyph_for(kind: &EntryKind) -> Option<Glyph> {
     }
 }
 
-/// Renders an embedded glyph at 18 px with the given stroke color.
+/// Renders an embedded glyph at 18 px with the given stroke color, caching
+/// the resulting texture per `(glyph, color)` so repeated rows reuse it.
 pub fn glyph_image(glyph: Glyph, color: &str) -> Image {
+    thread_local! {
+        static CACHE: RefCell<HashMap<(Glyph, String), gdk::Texture>> =
+            RefCell::new(HashMap::new());
+    }
+    let cached = CACHE.with(|cache| cache.borrow().get(&(glyph, color.to_string())).cloned());
+    if let Some(texture) = cached {
+        return Image::from_paintable(Some(&texture));
+    }
     let svg = glyph.svg().replace("currentColor", color);
     let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(svg.into_bytes()));
     match Pixbuf::from_stream_at_scale(
@@ -104,7 +115,15 @@ pub fn glyph_image(glyph: Glyph, color: &str) -> Image {
         true,
         gio::Cancellable::NONE,
     ) {
-        Ok(pixbuf) => Image::from_paintable(Some(&gdk::Texture::for_pixbuf(&pixbuf))),
+        Ok(pixbuf) => {
+            let texture = gdk::Texture::for_pixbuf(&pixbuf);
+            CACHE.with(|cache| {
+                cache
+                    .borrow_mut()
+                    .insert((glyph, color.to_string()), texture.clone());
+            });
+            Image::from_paintable(Some(&texture))
+        }
         Err(_) => Image::new(),
     }
 }

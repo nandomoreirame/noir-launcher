@@ -30,6 +30,7 @@ use crate::usage::{state_file, usage_key, UsageStore};
 use crate::visibility::Visibility;
 
 const MAX_VISIBLE_RESULTS: usize = 8;
+const MAX_DMENU_ROWS: usize = 50;
 
 /// Builds a layer-shell overlay window with the shared Terminal Noir setup:
 /// centered overlay, exclusive keyboard focus, amber box dimensions.
@@ -392,7 +393,8 @@ pub fn run_dmenu(
                 let scrolled = scrolled.clone();
                 let entry = entry.clone();
                 Rc::new(move || {
-                    let ranked = crate::dmenu::rank_lines(&entry.text(), &lines.borrow());
+                    let mut ranked = crate::dmenu::rank_lines(&entry.text(), &lines.borrow());
+                    ranked.truncate(MAX_DMENU_ROWS);
                     populate_dmenu_list(&list_box, &ranked);
                     *current.borrow_mut() = ranked;
                     scrolled.set_visible(!current.borrow().is_empty());
