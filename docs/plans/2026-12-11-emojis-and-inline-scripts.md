@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 68af294
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 6
 
 ## Read first
@@ -125,3 +125,26 @@
 **Touches:** `~/.dotfiles/bin/utils/translate (new, dotfiles repo)`, `docs/MVP-SCOPE.md`, `README.md`
 **Done when:** `~/.dotfiles/bin/utils/translate "en:pt hello"` prints a Portuguese translation, `sh scripts/bench-cold-open.sh` prints its median lines, and `cargo test` passes
 **Refactor:** none
+
+## Refinements
+
+- [ ] `~/.dotfiles/bin/utils/translate:27`: widen the language-pair pattern beyond 2-character codes so region tags such as `pt-BR:en` are parsed instead of falling through as plain text.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 68af294..8092f68
+**Reviewer:** Antigravity CLI, session independent of the implementation
+**Gates:** PASS
+- `cargo fmt --check`, `cargo clippy -- -D warnings`: clean
+- `cargo test`: 71 passed (70 before the review fixes)
+- `sh scripts/daemon-smoke.sh`: `daemon-smoke: PASS`
+- `check_test_tamper.py`: no test weakened
+- `~/.dotfiles/bin/utils/translate "en:pt hello"`: prints `olá`
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | High | `src/ui.rs` connect_activate: `set_position(-1)` ran before `grab_focus()`, so GTK selected the `:` and the first keystroke replaced it; `--emoji` also kept an active submenu or inline script mode | fixed e81a355 |
+| 2 | Medium | `assets/emojis.tsv`: 1,875 skin tone variants, listed as out of scope | fixed 12c3236 |
+| 3 | Medium | `src/ui.rs`: a permanent 50 ms timer ran in the resident daemon even when idle | fixed 8092f68 |
+| 4 | Low | `translate` language-pair pattern accepts only 2-letter codes | refinement |
