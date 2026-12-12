@@ -4,7 +4,7 @@
 
 **Goal:** Add `--on-delete CMD` to `noir-launcher --dmenu` so pressing `Del` executes the command for the selected item and removes it from the open list, and wire `clip-pick` to delete `cliphist` entries.
 **Origin:** /dev implement
-**Status:** in progress
+**Status:** done
 **Out of scope:** Deleting files or Obsidian notes; multi-select deletion; committing in `~/.dotfiles`.
 **Total Tasks:** 3
 
