@@ -5,7 +5,7 @@
 **Goal:** Read `~/.config/noir-launcher/config.json` at startup so the user can change window settings and the Terminal Noir theme without editing source.
 **Origin:** /dev plan (2026-12-12)
 **Kind:** feature
-**Status:** in progress
+**Status:** done
 **Base:** 34d6cab4af8bf5e3f28828782a31b1927b73c23b
 **Total Tasks:** 4
 
