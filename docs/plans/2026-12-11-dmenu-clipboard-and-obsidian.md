@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 6906b20
-**Status:** todo
+**Status:** done
 **Total Tasks:** 5
 
 ## Read first
