@@ -13,6 +13,7 @@ pub enum Mode {
     Dmenu {
         placeholder: Option<String>,
         prompt: Option<String>,
+        on_delete: Option<String>,
     },
     Help,
     Version,
@@ -33,6 +34,7 @@ Options:
   --dmenu       pick one stdin line through a standalone window
   --placeholder TEXT  entry hint for --dmenu
   --prompt TEXT badge title for --dmenu
+  --on-delete CMD     command run on Del for the selected --dmenu line
   -h, --help    print this help and exit
   --version     print the version and exit";
 
@@ -74,6 +76,7 @@ where
     let mut script: Option<String> = None;
     let mut placeholder: Option<String> = None;
     let mut prompt: Option<String> = None;
+    let mut on_delete: Option<String> = None;
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -89,6 +92,8 @@ where
                     placeholder = Some(result?);
                 } else if let Some(result) = match_flag_value(&mut args, "--prompt", other) {
                     prompt = Some(result?);
+                } else if let Some(result) = match_flag_value(&mut args, "--on-delete", other) {
+                    on_delete = Some(result?);
                 } else {
                     return Err(UsageError(format!("unknown option: {other}")));
                 }
@@ -101,9 +106,9 @@ where
     if version {
         return Ok(Mode::Version);
     }
-    if (placeholder.is_some() || prompt.is_some()) && !dmenu {
+    if (placeholder.is_some() || prompt.is_some() || on_delete.is_some()) && !dmenu {
         return Err(UsageError(
-            "--placeholder and --prompt need --dmenu".to_string(),
+            "--placeholder, --prompt and --on-delete need --dmenu".to_string(),
         ));
     }
     Ok(if background {
@@ -112,6 +117,7 @@ where
         Mode::Dmenu {
             placeholder,
             prompt,
+            on_delete,
         }
     } else if let Some(name) = script {
         Mode::Script(name)
@@ -201,6 +207,7 @@ mod tests {
             Ok(Mode::Dmenu {
                 placeholder: None,
                 prompt: None,
+                on_delete: None,
             })
         );
         assert!(super::USAGE.contains("--dmenu"));
@@ -213,6 +220,7 @@ mod tests {
             Ok(Mode::Dmenu {
                 placeholder: Some("Search".to_string()),
                 prompt: Some("Pick".to_string()),
+                on_delete: None,
             })
         );
         assert_eq!(
@@ -220,6 +228,7 @@ mod tests {
             Ok(Mode::Dmenu {
                 placeholder: Some("Search".to_string()),
                 prompt: Some("Pick".to_string()),
+                on_delete: None,
             })
         );
     }
@@ -250,14 +259,16 @@ mod tests {
             parse(&["--dmenu", "--script", "Translate"]),
             Ok(Mode::Dmenu {
                 placeholder: None,
-                prompt: None
+                prompt: None,
+                on_delete: None,
             })
         );
         assert_eq!(
             parse(&["--script", "Translate", "--dmenu"]),
             Ok(Mode::Dmenu {
                 placeholder: None,
-                prompt: None
+                prompt: None,
+                on_delete: None,
             })
         );
         assert_eq!(
@@ -265,8 +276,33 @@ mod tests {
             Ok(Mode::Dmenu {
                 placeholder: None,
                 prompt: None,
+                on_delete: None,
             })
         );
+    }
+
+    #[test]
+    fn dmenu_takes_on_delete_in_both_forms() {
+        assert_eq!(
+            parse(&["--dmenu", "--on-delete", "clip-pick --delete"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None,
+                on_delete: Some("clip-pick --delete".to_string()),
+            })
+        );
+        assert_eq!(
+            parse(&["--dmenu", "--on-delete=clip-pick --delete"]),
+            Ok(Mode::Dmenu {
+                placeholder: None,
+                prompt: None,
+                on_delete: Some("clip-pick --delete".to_string()),
+            })
+        );
+        assert!(parse(&["--on-delete", "cmd"]).is_err());
+        assert!(parse(&["--dmenu", "--on-delete"]).is_err());
+        assert!(parse(&["--dmenu", "--on-delete="]).is_err());
+        assert!(super::USAGE.contains("--on-delete"));
     }
 
     #[test]

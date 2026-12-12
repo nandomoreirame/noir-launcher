@@ -39,6 +39,7 @@ fn main() -> gtk4::glib::ExitCode {
         cli::Mode::Dmenu {
             placeholder,
             prompt,
-        } => ui::run_dmenu(start_time, placeholder, prompt),
+            on_delete,
+        } => ui::run_dmenu(start_time, placeholder, prompt, on_delete),
     }
 }
