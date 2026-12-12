@@ -19,6 +19,34 @@ fn resolve_terminal(env: Option<&str>, config: Option<&str>) -> String {
     "ghostty".to_string()
 }
 
+/// Builds the command vector to open `path` in `$VISUAL` or `$EDITOR` inside
+/// the configured terminal, falling back to `xdg-open` when neither is set.
+#[allow(dead_code)]
+fn resolve_editor_command(
+    visual: Option<&str>,
+    editor: Option<&str>,
+    terminal: &str,
+    path: &Path,
+) -> Vec<String> {
+    let chosen = visual
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or_else(|| editor.map(str::trim).filter(|value| !value.is_empty()));
+    let target = path.to_string_lossy().into_owned();
+    match chosen {
+        Some(cmd) => vec![
+            terminal.to_string(),
+            "-e".to_string(),
+            "sh".to_string(),
+            "-c".to_string(),
+            format!("{cmd} \"$1\""),
+            "_".to_string(),
+            target,
+        ],
+        None => vec!["xdg-open".to_string(), target],
+    }
+}
+
 #[derive(PartialEq, Eq)]
 pub enum Execution {
     KeepOpen,
@@ -211,6 +239,39 @@ mod tests {
         assert_eq!(resolve_terminal(None, Some("kitty")), "kitty");
         assert_eq!(resolve_terminal(None, None), "ghostty");
         assert_eq!(resolve_terminal(Some(""), None), "ghostty");
+    }
+
+    #[test]
+    fn resolve_editor_command_prefers_visual_then_editor_then_xdg_open() {
+        let path = Path::new("/tmp/config.json");
+        assert_eq!(
+            resolve_editor_command(Some("hx"), Some("nvim"), "ghostty", path),
+            vec![
+                "ghostty",
+                "-e",
+                "sh",
+                "-c",
+                "hx \"$1\"",
+                "_",
+                "/tmp/config.json"
+            ]
+        );
+        assert_eq!(
+            resolve_editor_command(Some("  "), Some("nvim"), "kitty", path),
+            vec![
+                "kitty",
+                "-e",
+                "sh",
+                "-c",
+                "nvim \"$1\"",
+                "_",
+                "/tmp/config.json"
+            ]
+        );
+        assert_eq!(
+            resolve_editor_command(None, None, "ghostty", path),
+            vec!["xdg-open", "/tmp/config.json"]
+        );
     }
 
     #[test]

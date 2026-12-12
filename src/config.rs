@@ -331,6 +331,59 @@ pub fn parse_config(json: &str, home: Option<&Path>) -> (Config, Vec<String>) {
     (config, warnings)
 }
 
+#[allow(dead_code)]
+const DEFAULT_CONFIG_JSON: &str = r##"{
+  "window": { "width": 640, "top_margin": 280, "max_results": 8 },
+  "terminal": "ghostty",
+  "theme": {
+    "colors": {
+      "background": "#0B0B0C",
+      "accent": "#F5A623",
+      "surface": "#121214",
+      "selected": "#18181B",
+      "border": "#222226",
+      "foreground": "#F4F4F5",
+      "muted": "#A1A1AA"
+    },
+    "fonts": { "sans": "Inter", "mono": "JetBrains Mono" },
+    "radius": 8
+  }
+}
+"##;
+
+/// Resolves the active config path from the current process environment.
+#[allow(dead_code)]
+pub fn resolved_config_path() -> Option<PathBuf> {
+    let xdg = std::env::var_os("XDG_CONFIG_HOME");
+    let home = std::env::var_os("HOME");
+    config_path(
+        xdg.as_deref().map(Path::new),
+        home.as_deref().map(Path::new),
+    )
+}
+
+/// Creates `path` with the default config template if it does not exist yet.
+#[allow(dead_code)]
+pub fn ensure_config_file(path: &Path) -> std::io::Result<()> {
+    use std::io::Write as _;
+
+    if path.exists() {
+        return Ok(());
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+    {
+        Ok(mut file) => file.write_all(DEFAULT_CONFIG_JSON.as_bytes()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 fn load() -> Config {
     let xdg = std::env::var_os("XDG_CONFIG_HOME");
     let home = std::env::var_os("HOME");
@@ -550,6 +603,28 @@ mod tests {
         assert_eq!(config.theme.colors.accent, "#00FF88");
         assert_eq!(config.theme.fonts.sans, "Noto Sans");
         assert_eq!(config.theme.radius, 12);
+    }
+
+    #[test]
+    fn ensure_config_file_creates_defaults_and_preserves_existing() {
+        let dir = std::env::temp_dir().join(format!("noir-config-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("noir-launcher/config.json");
+
+        ensure_config_file(&path).unwrap();
+        let created = std::fs::read_to_string(&path).unwrap();
+        let (parsed, warnings) = parse_config(&created, None);
+        assert!(warnings.is_empty(), "unexpected warnings: {warnings:?}");
+        assert_eq!(parsed, Config::default());
+
+        std::fs::write(&path, "{\"window\":{\"width\":720}}").unwrap();
+        ensure_config_file(&path).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "{\"window\":{\"width\":720}}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
