@@ -33,6 +33,10 @@ pub enum Glyph {
     Terminal,
     Calculator,
     Folder,
+    Clipboard,
+    Image,
+    Link,
+    FileText,
 }
 
 impl Glyph {
@@ -44,7 +48,28 @@ impl Glyph {
             Self::Terminal => include_str!("../assets/icons/terminal.svg"),
             Self::Calculator => include_str!("../assets/icons/calculator.svg"),
             Self::Folder => include_str!("../assets/icons/folder.svg"),
+            Self::Clipboard => include_str!("../assets/icons/clipboard.svg"),
+            Self::Image => include_str!("../assets/icons/image.svg"),
+            Self::Link => include_str!("../assets/icons/link.svg"),
+            Self::FileText => include_str!("../assets/icons/file-text.svg"),
         }
+    }
+}
+
+/// Resolves an icon hint name (used by `--dmenu`) to an embedded Lucide glyph.
+pub fn glyph_by_name(name: &str) -> Option<Glyph> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "clipboard" | "copy" => Some(Glyph::Clipboard),
+        "image" => Some(Glyph::Image),
+        "link" | "url" => Some(Glyph::Link),
+        "file-text" | "note" | "text" => Some(Glyph::FileText),
+        "terminal" => Some(Glyph::Terminal),
+        "folder" => Some(Glyph::Folder),
+        "globe" => Some(Glyph::Globe),
+        "package" => Some(Glyph::Package),
+        "settings" => Some(Glyph::Settings),
+        "calculator" => Some(Glyph::Calculator),
+        _ => None,
     }
 }
 
@@ -155,6 +180,15 @@ mod tests {
             terminal: false,
             output: false,
         }
+    }
+
+    #[test]
+    fn resolves_dmenu_glyph_names() {
+        assert_eq!(glyph_by_name("clipboard"), Some(Glyph::Clipboard));
+        assert_eq!(glyph_by_name("image"), Some(Glyph::Image));
+        assert_eq!(glyph_by_name("link"), Some(Glyph::Link));
+        assert_eq!(glyph_by_name("file-text"), Some(Glyph::FileText));
+        assert_eq!(glyph_by_name("unknown"), None);
     }
 
     #[test]

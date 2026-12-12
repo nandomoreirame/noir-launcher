@@ -18,8 +18,11 @@ use gtk4::{
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 
 use crate::desktop::{load_desktop_apps, DesktopApp};
+use crate::dmenu::DmenuEntry;
 use crate::exec::{execute_item, run_inline_script, Execution};
-use crate::icons::{app_icon, glyph_for, glyph_image, GLYPH_ACCENT, GLYPH_MUTED};
+use crate::icons::{
+    app_icon, glyph_by_name, glyph_for, glyph_image, Glyph, GLYPH_ACCENT, GLYPH_MUTED,
+};
 use crate::scripts::load_scripts;
 use crate::search::{rank_items, submenu_entries, top_level_entries, EntryKind, SearchItem};
 use crate::usage::{state_file, usage_key, UsageStore};
@@ -299,6 +302,20 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.run_with_args(initial_args)
 }
 
+/// Runs a caller-supplied delete command with the selected dmenu text as `$1`.
+fn run_dmenu_delete(cmd: &str, text: &str) -> bool {
+    match std::process::Command::new("sh")
+        .args(["-c", cmd, "noir-launcher", text])
+        .status()
+    {
+        Ok(status) => status.success(),
+        Err(error) => {
+            eprintln!("noir-launcher: could not run delete command: {error}");
+            false
+        }
+    }
+}
+
 /// Runs the standalone stdin picker as its own process: prints the picked
 /// line and exits 0, or exits 1 on cancel. It never touches the resident
 /// daemon, so callers can pipe stdin in and read the pick from stdout.
@@ -306,6 +323,7 @@ pub fn run_dmenu(
     _start_time: Instant,
     placeholder: Option<String>,
     prompt: Option<String>,
+    on_delete: Option<String>,
 ) -> glib::ExitCode {
     use std::io::Read as _;
     let mut input = String::new();
@@ -313,7 +331,7 @@ pub fn run_dmenu(
         eprintln!("noir-launcher: could not read stdin");
         return glib::ExitCode::from(1);
     }
-    let lines = Rc::new(crate::dmenu::parse_lines(&input));
+    let lines = Rc::new(RefCell::new(crate::dmenu::parse_lines(&input)));
     let exit_code = Rc::new(Cell::new(1));
     let autopick = env::var("NOIR_LAUNCHER_DMENU_AUTOPICK").as_deref() == Ok("1");
 
@@ -374,7 +392,7 @@ pub fn run_dmenu(
                 let scrolled = scrolled.clone();
                 let entry = entry.clone();
                 Rc::new(move || {
-                    let ranked = crate::dmenu::rank_lines(&entry.text(), &lines);
+                    let ranked = crate::dmenu::rank_lines(&entry.text(), &lines.borrow());
                     populate_dmenu_list(&list_box, &ranked);
                     *current.borrow_mut() = ranked;
                     scrolled.set_visible(!current.borrow().is_empty());
@@ -399,8 +417,8 @@ pub fn run_dmenu(
                         .selected_row()
                         .map(|row| row.index() as usize)
                         .unwrap_or(0);
-                    if let Some(line) = current.borrow().get(index) {
-                        println!("{line}");
+                    if let Some(entry) = current.borrow().get(index) {
+                        println!("{}", entry.text);
                     } else {
                         let trimmed = entry.text().trim().to_string();
                         if trimmed.is_empty() {
@@ -413,12 +431,49 @@ pub fn run_dmenu(
                 })
             };
 
+            let delete_selected = {
+                let lines = Rc::clone(&lines);
+                let current = Rc::clone(&current);
+                let list_box = list_box.clone();
+                let refresh = Rc::clone(&refresh);
+                let on_delete = on_delete.clone();
+                Rc::new(move || {
+                    let Some(cmd) = on_delete.as_deref() else {
+                        return false;
+                    };
+                    let index = list_box
+                        .selected_row()
+                        .map(|row| row.index() as usize)
+                        .unwrap_or(0);
+                    let Some(target) = current.borrow().get(index).cloned() else {
+                        return false;
+                    };
+                    if !run_dmenu_delete(cmd, &target.text) {
+                        return false;
+                    }
+                    let mut all = lines.borrow_mut();
+                    if let Some(pos) = all.iter().position(|item| item == &target) {
+                        all.remove(pos);
+                    }
+                    drop(all);
+                    refresh();
+                    let next_index = index.min(current.borrow().len().saturating_sub(1)) as i32;
+                    if let Some(next) = list_box.row_at_index(next_index) {
+                        list_box.select_row(Some(&next));
+                    }
+                    true
+                })
+            };
+
             let key_controller = EventControllerKey::new();
             key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
             {
                 let list_box = list_box.clone();
+                let entry = entry.clone();
                 let pick = Rc::clone(&pick);
+                let delete_selected = Rc::clone(&delete_selected);
                 let app = app.clone();
+                let has_delete = on_delete.is_some();
                 key_controller.connect_key_pressed(move |_, key, _, mods| {
                     let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
                     match key {
@@ -429,6 +484,17 @@ pub fn run_dmenu(
                         gdk::Key::Return | gdk::Key::KP_Enter => {
                             pick();
                             glib::Propagation::Stop
+                        }
+                        gdk::Key::Delete if has_delete => {
+                            let at_end = entry.selection_bounds().is_none()
+                                && entry.position() as usize >= entry.text().chars().count();
+                            if (at_end || mods.contains(gdk::ModifierType::SHIFT_MASK))
+                                && delete_selected()
+                            {
+                                glib::Propagation::Stop
+                            } else {
+                                glib::Propagation::Proceed
+                            }
                         }
                         gdk::Key::Down | gdk::Key::Tab => {
                             move_selection(&list_box, 1);
@@ -493,21 +559,47 @@ pub fn run_dmenu(
     glib::ExitCode::from(exit_code.get())
 }
 
-/// Lists stdin lines as full-width rows without icon or category lanes.
-fn populate_dmenu_list(list_box: &ListBox, lines: &[String]) {
+/// Builds a centered 32x32 tile holding a Lucide glyph.
+fn build_glyph_tile(glyph: Glyph, color: &str) -> CenterBox {
+    let icon_slot = CenterBox::new();
+    icon_slot.set_size_request(32, 32);
+    icon_slot.set_valign(gtk4::Align::Center);
+    let tile = GtkBox::new(Orientation::Horizontal, 0);
+    tile.add_css_class("glyph-tile");
+    tile.set_size_request(32, 32);
+    tile.set_halign(gtk4::Align::Center);
+    tile.set_valign(gtk4::Align::Center);
+    let image = glyph_image(glyph, color);
+    image.set_halign(gtk4::Align::Center);
+    image.set_valign(gtk4::Align::Center);
+    image.set_hexpand(true);
+    tile.append(&image);
+    icon_slot.set_center_widget(Some(&tile));
+    icon_slot
+}
+
+/// Lists stdin entries, rendering a left glyph tile when an icon hint is present.
+fn populate_dmenu_list(list_box: &ListBox, entries: &[DmenuEntry]) {
     while let Some(child) = list_box.first_child() {
         list_box.remove(&child);
     }
 
-    for line in lines {
-        let title = Label::new(Some(line));
+    for entry in entries {
+        let title = Label::new(Some(&entry.text));
         title.set_xalign(0.0);
         title.set_hexpand(true);
         title.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         title.add_css_class("row-title");
 
         let row = ListBoxRow::new();
-        row.set_child(Some(&title));
+        if let Some(glyph) = entry.icon.as_deref().and_then(glyph_by_name) {
+            let row_box = GtkBox::new(Orientation::Horizontal, 12);
+            row_box.append(&build_glyph_tile(glyph, GLYPH_MUTED));
+            row_box.append(&title);
+            row.set_child(Some(&row_box));
+        } else {
+            row.set_child(Some(&title));
+        }
         row.add_css_class("result-row");
         list_box.append(&row);
     }
@@ -1047,17 +1139,7 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             } else {
                 GLYPH_MUTED
             };
-            let tile = GtkBox::new(Orientation::Horizontal, 0);
-            tile.add_css_class("glyph-tile");
-            tile.set_size_request(32, 32);
-            tile.set_halign(gtk4::Align::Center);
-            tile.set_valign(gtk4::Align::Center);
-            let image = glyph_image(glyph, color);
-            image.set_halign(gtk4::Align::Center);
-            image.set_valign(gtk4::Align::Center);
-            image.set_hexpand(true);
-            tile.append(&image);
-            icon_slot.set_center_widget(Some(&tile));
+            icon_slot.set_center_widget(Some(&build_glyph_tile(glyph, color)));
         }
         let text_line = GtkBox::new(Orientation::Horizontal, 8);
         text_line.set_hexpand(true);
