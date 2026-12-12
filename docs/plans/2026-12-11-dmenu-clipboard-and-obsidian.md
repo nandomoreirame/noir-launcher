@@ -6,7 +6,7 @@
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
 **Base:** 6906b20
-**Status:** done
+**Status:** reviewed
 **Total Tasks:** 5
 
 ## Read first
@@ -115,3 +115,26 @@
 **Touches:** `README.md`, `docs/MVP-SCOPE.md`
 **Done when:** `sh scripts/bench-cold-open.sh` prints its median lines, and `cargo test` prints `test result: ok`
 **Refactor:** none
+
+## Refinements
+
+- [ ] `src/ui.rs`: call `entry.grab_focus()` on `connect_show` in `run_dmenu` so the search entry is explicitly focused when the window maps.
+
+## Review
+
+**Date:** 2026-12-11
+**Range:** 6906b20..6f5e3ce
+**Reviewer:** Antigravity CLI, session independent of the implementation
+**Gates:** PASS
+- `cargo fmt --check`, `cargo clippy -- -D warnings`: clean
+- `cargo test`: 89 passed
+- `sh scripts/daemon-smoke.sh`: `daemon-smoke: PASS`
+- `check_test_tamper.py`: no test weakened
+- `clip-pick`, `obsidian-note`, `base.toml`, `private.toml`: syntax and keybind checks pass
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | High | `src/ui.rs` `run_dmenu`: `load_css()` was missing, leaving the `--dmenu` window unstyled | fixed 6f5e3ce |
+| 2 | High | `~/hub/projects/dotfiles/configs/umbriel/private.toml`: `autostart` overrides `base.toml` and omitted `wl-paste --type text --watch cliphist store` | fixed in dotfiles |
+| 3 | High | `~/.dotfiles/bin/utils/obsidian-note` & `clip-pick`: `obsidian-note search` stripped subdirectories (`--exec basename`), `create` wrote files directly instead of `obsidian://new`, and both lacked `$HOME/.local/bin` fallback | fixed in dotfiles |
+| 4 | Low | `src/ui.rs` `run_dmenu`: `entry.grab_focus()` is not called on `connect_show` | refinement |
