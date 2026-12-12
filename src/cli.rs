@@ -7,6 +7,8 @@ pub enum Mode {
     Background,
     /// Show the window with the emoji picker query started.
     Emoji,
+    /// Show the window with an inline output script open.
+    Script(String),
     Help,
     Version,
 }
@@ -14,18 +16,27 @@ pub enum Mode {
 #[derive(Debug, PartialEq, Eq)]
 pub struct UsageError(pub String);
 
-pub const USAGE: &str = "Usage: noir-launcher [--background] [--emoji] [--help] [--version]
+pub const USAGE: &str =
+    "Usage: noir-launcher [--background] [--emoji] [--script NAME] [--help] [--version]
 
 A small Wayland launcher. Run it to show or hide the window.
 
 Options:
   --background  start the resident process with the window hidden
   --emoji       show the window with the emoji picker query started
+  --script NAME show the window with the inline output script NAME open
   -h, --help    print this help and exit
   --version     print the version and exit";
 
 pub fn version_line() -> String {
     format!("noir-launcher {}", env!("CARGO_PKG_VERSION"))
+}
+
+fn script_value(value: Option<String>) -> Result<String, UsageError> {
+    match value {
+        Some(value) if !value.trim().is_empty() => Ok(value),
+        _ => Err(UsageError("missing value for --script".to_string())),
+    }
 }
 
 /// Parses the arguments after the program name.
@@ -37,13 +48,19 @@ where
     let mut emoji = false;
     let mut help = false;
     let mut version = false;
-    for arg in args {
+    let mut script: Option<String> = None;
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "--background" => background = true,
             "--emoji" => emoji = true,
             "-h" | "--help" => help = true,
             "--version" => version = true,
-            other => return Err(UsageError(format!("unknown option: {other}"))),
+            "--script" => script = Some(script_value(args.next())?),
+            other => match other.strip_prefix("--script=") {
+                Some(value) => script = Some(script_value(Some(value.to_string()))?),
+                None => return Err(UsageError(format!("unknown option: {other}"))),
+            },
         }
     }
     Ok(if help {
@@ -52,6 +69,8 @@ where
         Mode::Version
     } else if background {
         Mode::Background
+    } else if let Some(name) = script {
+        Mode::Script(name)
     } else if emoji {
         Mode::Emoji
     } else {
@@ -101,6 +120,34 @@ mod tests {
         assert_eq!(parse(&["--emoji", "--version"]), Ok(Mode::Version));
         assert_eq!(parse(&["--emoji", "--background"]), Ok(Mode::Background));
         assert_eq!(parse(&["--background", "--emoji"]), Ok(Mode::Background));
+    }
+
+    #[test]
+    fn script_flag_selects_the_script_mode() {
+        let expected = Ok(Mode::Script("Translate".to_string()));
+        assert_eq!(parse(&["--script", "Translate"]), expected);
+        assert_eq!(parse(&["--script=Translate"]), expected);
+        assert!(super::USAGE.contains("--script"));
+    }
+
+    #[test]
+    fn script_flag_requires_a_non_empty_value() {
+        assert!(parse(&["--script"]).is_err());
+        assert!(parse(&["--script", ""]).is_err());
+        assert!(parse(&["--script="]).is_err());
+    }
+
+    #[test]
+    fn script_loses_to_help_version_and_background() {
+        assert_eq!(parse(&["--script", "Translate", "--help"]), Ok(Mode::Help));
+        assert_eq!(
+            parse(&["--script", "Translate", "--version"]),
+            Ok(Mode::Version)
+        );
+        assert_eq!(
+            parse(&["--script", "Translate", "--background"]),
+            Ok(Mode::Background)
+        );
     }
 
     #[test]

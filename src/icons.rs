@@ -183,6 +183,7 @@ mod tests {
                 exec: "x".to_string(),
                 terminal: false,
                 icon: None,
+                webapp: false,
             }),
             None
         );

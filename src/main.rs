@@ -33,6 +33,7 @@ fn main() -> gtk4::glib::ExitCode {
         }
         cli::Mode::Normal => ui::run(start_time, &["noir-launcher"]),
         cli::Mode::Background => ui::run(start_time, &["noir-launcher", "--background"]),
+        cli::Mode::Script(name) => ui::run(start_time, &["noir-launcher", "--script", &name]),
         cli::Mode::Emoji => ui::run(start_time, &["noir-launcher", "--emoji"]),
     }
 }

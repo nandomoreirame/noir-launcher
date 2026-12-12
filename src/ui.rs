@@ -31,6 +31,9 @@ const MAX_VISIBLE_RESULTS: usize = 8;
 /// Shared handle to the window's mode-exit helper, filled once the window exists.
 type ExitSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
+/// Shared handle that opens an inline script by title, filled once the window exists.
+type OpenInlineSlot = Rc<RefCell<Option<Rc<dyn Fn(&str) -> bool>>>>;
+
 /// A dotfiles script that answers inline: typing runs it and lists stdout rows.
 #[derive(Clone)]
 struct InlineScript {
@@ -38,17 +41,37 @@ struct InlineScript {
     path: String,
 }
 
-/// Builds one copyable row per inline script output line.
-fn copy_items(script_title: &str, lines: Vec<String>) -> Vec<SearchItem> {
-    lines
-        .into_iter()
-        .map(|line| SearchItem {
-            title: line.clone(),
-            subtitle: script_title.to_string(),
-            keywords: Vec::new(),
-            kind: EntryKind::Copy { text: line },
-        })
-        .collect()
+/// Finds the indexed inline output script with this title, ignoring case.
+fn find_inline_script(catalog: &[SearchItem], title: &str) -> Option<InlineScript> {
+    catalog.iter().find_map(|item| match &item.kind {
+        EntryKind::Script {
+            path, output: true, ..
+        } if item.title.eq_ignore_ascii_case(title) => Some(InlineScript {
+            title: item.title.clone(),
+            path: path.clone(),
+        }),
+        _ => None,
+    })
+}
+
+/// Builds the single copy action row for an inline script's full output.
+fn copy_result_item(lines: &[String]) -> Option<SearchItem> {
+    if lines.is_empty() {
+        return None;
+    }
+    let subtitle = if lines.len() == 1 {
+        "1 line".to_string()
+    } else {
+        format!("{} lines", lines.len())
+    };
+    Some(SearchItem {
+        title: "Copy result".to_string(),
+        subtitle,
+        keywords: Vec::new(),
+        kind: EntryKind::Copy {
+            text: lines.join("\n"),
+        },
+    })
 }
 
 /// Builds the full index of submenus, desktop apps, and annotated dotfiles scripts.
@@ -59,7 +82,7 @@ fn build_catalog() -> Vec<SearchItem> {
         ("Apps", "Installed applications"),
         ("Scripts", "Scripts from ~/.dotfiles"),
         ("Install", "Install programs and packages"),
-        ("Webapps", "Install and manage webapps"),
+        ("Webapps", "Installed web apps"),
         ("System", "Maintenance, backup and cleanup"),
     ] {
         items.push(SearchItem {
@@ -110,6 +133,7 @@ impl From<DesktopApp> for SearchItem {
                 exec: app.exec,
                 terminal: app.terminal,
                 icon: app.icon,
+                webapp: app.webapp,
             },
         }
     }
@@ -119,6 +143,7 @@ impl From<DesktopApp> for SearchItem {
 struct CommandRequest {
     background: bool,
     initial_query: Option<String>,
+    inline_script_title: Option<String>,
 }
 
 /// Inspects forwarded command-line arguments in one place so `--background`
@@ -131,6 +156,15 @@ fn inspect_command_line(arguments: &[OsString], environ: &[OsString]) -> Command
         .collect();
     let background = flags.iter().any(|flag| flag == "--background");
     let emoji = flags.iter().any(|flag| flag == "--emoji");
+    let inline_script_title =
+        flags
+            .iter()
+            .enumerate()
+            .find_map(|(index, flag)| match flag.strip_prefix("--script=") {
+                Some(value) => Some(value.to_string()),
+                None if flag == "--script" => flags.get(index + 1).cloned(),
+                None => None,
+            });
     let query = environ
         .iter()
         .filter_map(|entry| {
@@ -144,6 +178,7 @@ fn inspect_command_line(arguments: &[OsString], environ: &[OsString]) -> Command
     CommandRequest {
         background,
         initial_query: emoji.then(|| query.unwrap_or_else(|| ":".to_string())),
+        inline_script_title,
     }
 }
 
@@ -164,6 +199,8 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     let entry_slot: Rc<RefCell<Option<Entry>>> = Rc::new(RefCell::new(None));
     let pending_query: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let exit_modes_slot: ExitSlot = Rc::new(RefCell::new(None));
+    let pending_script: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let open_inline_slot: OpenInlineSlot = Rc::new(RefCell::new(None));
 
     // Only the primary instance emits `startup`; it stays alive while the window is hidden.
     app.connect_startup(|app| std::mem::forget(app.hold()));
@@ -174,16 +211,22 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
         let entry_slot = Rc::clone(&entry_slot);
         let pending_query = Rc::clone(&pending_query);
         let exit_modes_slot = Rc::clone(&exit_modes_slot);
+        let pending_script = Rc::clone(&pending_script);
+        let open_inline_slot = Rc::clone(&open_inline_slot);
         move |app, command_line| {
             let request = inspect_command_line(&command_line.arguments(), &command_line.environ());
             if !request.background {
-                if request.initial_query.is_some() {
+                if request.inline_script_title.is_some() {
+                    *pending_script.borrow_mut() = request.inline_script_title;
+                    *pending_query.borrow_mut() = None;
+                } else if request.initial_query.is_some() {
                     *pending_query.borrow_mut() = request.initial_query;
+                    *pending_script.borrow_mut() = None;
                 }
                 app.activate();
             } else if app.windows().is_empty() {
                 load_css();
-                build_window(app, log, &entry_slot, &exit_modes_slot);
+                build_window(app, log, &entry_slot, &exit_modes_slot, &open_inline_slot);
             }
             0
         }
@@ -191,9 +234,17 @@ pub fn run(start_time: Instant, initial_args: &[&str]) -> glib::ExitCode {
     app.connect_activate(move |app| {
         let window = app.windows().into_iter().next().unwrap_or_else(|| {
             load_css();
-            build_window(app, log, &entry_slot, &exit_modes_slot).upcast()
+            build_window(app, log, &entry_slot, &exit_modes_slot, &open_inline_slot).upcast()
         });
-        if let Some(query) = pending_query.borrow_mut().take() {
+        if let Some(title) = pending_script.borrow_mut().take() {
+            window.present();
+            let open_inline = open_inline_slot.borrow().clone();
+            if let Some(open_inline) = open_inline {
+                if !open_inline(&title) {
+                    eprintln!("noir-launcher: inline script not found: {title}");
+                }
+            }
+        } else if let Some(query) = pending_query.borrow_mut().take() {
             window.present();
             let exit = exit_modes_slot.borrow().clone();
             if let Some(exit) = exit {
@@ -234,6 +285,7 @@ fn build_window(
     log: bool,
     entry_slot: &Rc<RefCell<Option<Entry>>>,
     exit_modes_slot: &ExitSlot,
+    open_inline_slot: &OpenInlineSlot,
 ) -> ApplicationWindow {
     let catalog = Rc::new(RefCell::new(build_catalog()));
     let state_home = env::var_os("XDG_STATE_HOME");
@@ -287,6 +339,27 @@ fn build_window(
     input_row.append(&entry);
     container.append(&input_row);
 
+    // Full output of an inline script, shown as one wrapped block above the copy row.
+    let inline_output_label = Label::new(None);
+    inline_output_label.add_css_class("inline-output");
+    inline_output_label.set_xalign(0.0);
+    inline_output_label.set_yalign(0.0);
+    inline_output_label.set_wrap(true);
+    inline_output_label.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
+    let inline_output_scroll = ScrolledWindow::builder()
+        .hscrollbar_policy(PolicyType::Never)
+        .vscrollbar_policy(PolicyType::Automatic)
+        .max_content_height(280)
+        .propagate_natural_height(true)
+        .child(&inline_output_label)
+        .build();
+    inline_output_scroll.add_css_class("inline-output-scroll");
+    let inline_output_section = GtkBox::new(Orientation::Vertical, 0);
+    inline_output_section.add_css_class("inline-output-section");
+    inline_output_section.append(&inline_output_scroll);
+    inline_output_section.set_visible(false);
+    container.append(&inline_output_section);
+
     let list_box = ListBox::new();
     list_box.set_selection_mode(SelectionMode::Single);
     list_box.add_css_class("results-list");
@@ -304,6 +377,18 @@ fn build_window(
 
     window.set_child(Some(&container));
 
+    // Hides the inline output block and restores the normal list divider.
+    let clear_inline_output: Rc<dyn Fn()> = {
+        let label = inline_output_label.clone();
+        let section = inline_output_section.clone();
+        let scrolled = scrolled.clone();
+        Rc::new(move || {
+            label.set_text("");
+            section.set_visible(false);
+            scrolled.remove_css_class("no-divider");
+        })
+    };
+
     // Clears submenu and inline script mode together so Escape, empty
     // Backspace and hide share one exit path and cancel pending inline runs.
     let exit_modes = {
@@ -311,7 +396,9 @@ fn build_window(
         let inline_script = Rc::clone(&inline_script);
         let inline_generation = Rc::clone(&inline_generation);
         let submenu_badge = submenu_badge.clone();
+        let clear_inline_output = Rc::clone(&clear_inline_output);
         Rc::new(move || {
+            clear_inline_output();
             *active_submenu.borrow_mut() = None;
             *inline_script.borrow_mut() = None;
             inline_generation.set(inline_generation.get().wrapping_add(1));
@@ -331,27 +418,36 @@ fn build_window(
         let submenu_badge = submenu_badge.clone();
         let inline_script = Rc::clone(&inline_script);
         let inline_generation = Rc::clone(&inline_generation);
+        let inline_output_label = inline_output_label.clone();
+        let inline_output_section = inline_output_section.clone();
+        let clear_inline_output = Rc::clone(&clear_inline_output);
 
         Rc::new(move |query: &str, force_show: bool| {
+            if inline_script.borrow().is_none() {
+                clear_inline_output();
+            }
             if let Some(inline) = inline_script.borrow().clone() {
                 submenu_badge.set_text(&inline.title);
                 submenu_badge.set_visible(true);
                 let generation = inline_generation.get().wrapping_add(1);
                 inline_generation.set(generation);
                 if query.trim().is_empty() {
+                    clear_inline_output();
                     populate_list(&list_box, &[]);
                     current_results.borrow_mut().clear();
                     scrolled.set_visible(false);
                     return;
                 }
                 let path = inline.path.clone();
-                let title = inline.title.clone();
                 let query = query.to_string();
                 let generation_guard = Rc::clone(&inline_generation);
                 let inline_script = Rc::clone(&inline_script);
                 let list_box = list_box.clone();
                 let scrolled = scrolled.clone();
                 let current_results = Rc::clone(&current_results);
+                let inline_output_label = inline_output_label.clone();
+                let inline_output_section = inline_output_section.clone();
+                let clear_inline_output = Rc::clone(&clear_inline_output);
                 glib::timeout_add_local_once(Duration::from_millis(300), move || {
                     if generation_guard.get() != generation {
                         return;
@@ -368,14 +464,25 @@ fn build_window(
                         }
                         match rx.try_recv() {
                             Ok(Ok(lines)) => {
-                                let items = copy_items(&title, lines);
-                                populate_list(&list_box, &items);
-                                *current_results.borrow_mut() = items;
-                                scrolled.set_visible(!current_results.borrow().is_empty());
+                                if let Some(item) = copy_result_item(&lines) {
+                                    inline_output_label.set_text(&lines.join("\n"));
+                                    inline_output_section.set_visible(true);
+                                    scrolled.add_css_class("no-divider");
+                                    let items = vec![item];
+                                    populate_list(&list_box, &items);
+                                    *current_results.borrow_mut() = items;
+                                    scrolled.set_visible(true);
+                                } else {
+                                    clear_inline_output();
+                                    populate_list(&list_box, &[]);
+                                    current_results.borrow_mut().clear();
+                                    scrolled.set_visible(false);
+                                }
                                 glib::ControlFlow::Break
                             }
                             Ok(Err(error)) => {
                                 eprintln!("{error}");
+                                clear_inline_output();
                                 populate_list(&list_box, &[]);
                                 current_results.borrow_mut().clear();
                                 scrolled.set_visible(false);
@@ -422,6 +529,29 @@ fn build_window(
             refresh_list(&e.text(), false);
         });
     }
+
+    // Opens an inline output script by title, as `--script <title>` asks.
+    let open_inline: Rc<dyn Fn(&str) -> bool> = {
+        let catalog = Rc::clone(&catalog);
+        let active_submenu = Rc::clone(&active_submenu);
+        let inline_script = Rc::clone(&inline_script);
+        let inline_generation = Rc::clone(&inline_generation);
+        let entry = entry.clone();
+        let refresh_list = Rc::clone(&refresh_list);
+        Rc::new(move |title: &str| {
+            let Some(found) = find_inline_script(&catalog.borrow(), title) else {
+                return false;
+            };
+            *active_submenu.borrow_mut() = None;
+            *inline_script.borrow_mut() = Some(found);
+            inline_generation.set(inline_generation.get().wrapping_add(1));
+            entry.set_text("");
+            refresh_list("", false);
+            entry.grab_focus();
+            true
+        })
+    };
+    *open_inline_slot.borrow_mut() = Some(open_inline);
 
     // Development aid for screenshot checks: start with a query already typed.
     if let Ok(query) = env::var("NOIR_LAUNCHER_QUERY") {
@@ -728,6 +858,7 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             EntryKind::Calc { .. } => "Calculator",
             EntryKind::Copy { .. } => "Copy",
             EntryKind::Emoji { .. } => "Emoji",
+            EntryKind::App { webapp: true, .. } => "Webapp",
             EntryKind::App { .. } => "Application",
             EntryKind::Script { category, .. } => ["Install", "Webapps", "System"]
                 .into_iter()
@@ -830,18 +961,67 @@ mod tests {
     }
 
     #[test]
-    fn inline_lines_become_copy_rows_for_the_script() {
-        let items = copy_items("Translate", vec!["hola".to_string(), "mundo".to_string()]);
-        assert_eq!(items.len(), 2);
+    fn script_request_carries_the_inline_script_title() {
+        for flags in [&["--script", "Translate"][..], &["--script=Translate"][..]] {
+            let request = command_line("noir-launcher", flags, &[]);
+            assert!(!request.background);
+            assert_eq!(request.inline_script_title.as_deref(), Some("Translate"));
+        }
+        let plain = command_line("noir-launcher", &[], &[]);
+        assert_eq!(plain.inline_script_title, None);
+    }
+
+    #[test]
+    fn find_inline_script_matches_output_scripts_case_insensitively() {
+        let script = |title: &str, output: bool| SearchItem {
+            title: title.into(),
+            subtitle: String::new(),
+            keywords: Vec::new(),
+            kind: EntryKind::Script {
+                path: format!("/x/{title}"),
+                category: "Scripts".into(),
+                terminal: false,
+                output,
+            },
+        };
+        let items = [script("Plain", false), script("Translate", true)];
+        let found = find_inline_script(&items, "translate").expect("output script is found");
+        assert_eq!(found.title, "Translate");
+        assert_eq!(found.path, "/x/Translate");
+        assert!(find_inline_script(&items, "plain").is_none());
+        assert!(find_inline_script(&items, "missing").is_none());
+    }
+
+    #[test]
+    fn empty_output_has_no_copy_row() {
+        assert_eq!(copy_result_item(&[]), None);
+    }
+
+    #[test]
+    fn single_line_output_copies_that_line() {
+        let item = copy_result_item(&["hello".to_string()]).unwrap();
+        assert_eq!(item.title, "Copy result");
+        assert_eq!(item.subtitle, "1 line");
         assert_eq!(
-            items[0].kind,
+            item.kind,
             EntryKind::Copy {
-                text: "hola".to_string()
+                text: "hello".to_string()
             }
         );
-        assert_eq!(items[0].title, "hola");
-        assert_eq!(items[0].subtitle, "Translate");
-        assert!(items[0].keywords.is_empty());
+    }
+
+    #[test]
+    fn multi_line_output_copies_the_whole_block() {
+        let lines = ["one", "two", "three"].map(String::from);
+        let item = copy_result_item(&lines).unwrap();
+        assert_eq!(item.title, "Copy result");
+        assert_eq!(item.subtitle, "3 lines");
+        assert_eq!(
+            item.kind,
+            EntryKind::Copy {
+                text: "one\ntwo\nthree".to_string()
+            }
+        );
     }
 
     #[test]
