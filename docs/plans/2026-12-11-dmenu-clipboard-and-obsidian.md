@@ -1,10 +1,11 @@
-# Plan: Generic --dmenu mode for clipboard, Obsidian, and Beaver Habits
+# Plan: Generic --dmenu mode for clipboard and Obsidian
 
 > **Issue:** #19
 
-**Goal:** Add a standalone `--dmenu` picker mode (with `--placeholder` and `--prompt`) to `noir-launcher` and replace the remaining Vicinae keybinds (clipboard history, Obsidian search and create note, and `beaverhabits pick`) with thin dotfiles scripts.
+**Goal:** Add a standalone `--dmenu` picker mode (with `--placeholder` and `--prompt`) to `noir-launcher` and replace the remaining Vicinae keybinds (clipboard history and Obsidian search and create note) with thin dotfiles scripts.
 **Origin:** /dev plan (2026-12-11)
 **Kind:** feature
+**Base:** 6906b20
 **Status:** todo
 **Total Tasks:** 5
 
@@ -20,25 +21,24 @@
 - `docs/MVP-SCOPE.md`: scope boundary and the 10 ms baselines.
 - `~/hub/projects/dotfiles/configs/umbriel/base.toml`: Umbriel keybinds and autostart (clipboard binds).
 - `~/hub/projects/dotfiles/configs/umbriel/private.toml`: Umbriel private keybinds (Obsidian binds).
-- `~/.dotfiles/bin/utils/beaverhabits`: the `pick` command that calls `vicinae dmenu`.
 
 ## Context
-- App search, the emoji picker (`--emoji`) and Translate (`--script Translate`) already run in noir-launcher (release v0.2.0). Three Vicinae uses remain: clipboard history (`Mod+Alt+V` and `Ctrl+Mod+V`), Obsidian search and create note (`Mod+Ctrl+O` and `Mod+Ctrl+N`), and `beaverhabits pick` (`Mod+Ctrl+B`, which calls `vicinae dmenu`). The Google Calendar shortcut was removed and will not be migrated.
+- App search, the emoji picker (`--emoji`) and Translate (`--script Translate`) already run in noir-launcher (release v0.2.0). Two Vicinae uses remain: clipboard history (`Mod+Alt+V` and `Ctrl+Mod+V`) and Obsidian search and create note (`Mod+Ctrl+O` and `Mod+Ctrl+N`). The Google Calendar and Beaver Habits shortcuts were removed and will not be migrated.
 - `cliphist`, `wl-paste`, `wl-copy`, `fd` and `xdg-open` are installed. `wl-paste --watch cliphist store` is not in the Umbriel autostart yet.
 - The Obsidian vault is at `~/hub/brain` (vault name `brain`, listed in `~/.config/obsidian/obsidian.json`).
-- Clipboard, Obsidian and Beaver Habits logic stays in dotfiles scripts. The binary only gains one generic mode, so the MVP boundary holds (no clipboard database, file crawler or integrations inside noir-launcher).
+- Clipboard and Obsidian logic stays in dotfiles scripts. The binary only gains one generic mode, so the MVP boundary holds (no clipboard database, file crawler or integrations inside noir-launcher).
 - The dotfiles live in two checkouts: `~/.dotfiles` (scripts, `bin/utils`) and `~/hub/projects/dotfiles` (Umbriel configs). Edit the files; do not commit there.
 
 ## Decisions
 | Decision | Why | Rejected |
 |---|---|---|
 | Run `--dmenu` as a standalone `NON_UNIQUE` GTK app, not forwarded to the resident daemon | It must read the caller's stdin and write the pick to the caller's stdout; it returns exit 0 on pick and exit 1 on cancel; it skips the desktop, script and usage catalogs | Forwarding stdin and stdout over D-Bus |
-| Support `--placeholder TEXT` and `--prompt TEXT`; Enter on a typed line with no match returns the typed text | Drop-in for `vicinae dmenu --placeholder` in `beaverhabits pick`; `obsidian-note create` asks for a title with empty stdin | A separate prompt-only flag, or keeping Vicinae for create note |
+| Support `--placeholder TEXT` and `--prompt TEXT`; Enter on a typed line with no match returns the typed text | Lets `clip-pick` and `obsidian-note search` label the prompt and search bar, and lets `obsidian-note create` ask for a title with empty stdin | A separate prompt-only flag, or keeping Vicinae for create note |
 | Clipboard history through `cliphist` in `~/.dotfiles/bin/utils/clip-pick` | No clipboard persistence code in Rust; the tool is installed | A clipboard daemon inside noir-launcher |
 | Obsidian through `fd` and `obsidian://` URIs in `~/.dotfiles/bin/utils/obsidian-note` | No Obsidian-specific code in Rust; works with the `brain` vault | A vault indexer inside noir-launcher |
 
 ## Out of scope
-- Google Calendar integration (shortcut removed).
+- Google Calendar and Beaver Habits integrations (shortcuts removed).
 - Image previews in clipboard history (text entries only).
 - New crates in `Cargo.toml`.
 - Committing inside `~/.dotfiles` or `~/hub/projects/dotfiles`.
@@ -106,13 +106,12 @@
 **Done when:** `bash -n ~/.dotfiles/bin/utils/obsidian-note` exits 0, `~/.dotfiles/bin/utils/obsidian-note --help` prints `Usage:`, and `grep -c 'obsidian-note' ~/hub/projects/dotfiles/configs/umbriel/private.toml` prints `2`
 **Refactor:** none
 
-### Task 5: `beaverhabits pick` on `--dmenu`, docs, install and cold-open check
+### Task 5: Docs, install and cold-open check
 
 **Acceptance:**
-- Given `~/.dotfiles/bin/utils/beaverhabits` Then `pick` resolves `noir-launcher` (`command -v noir-launcher` or `$HOME/.local/bin/noir-launcher`) and calls `noir-launcher --dmenu --placeholder "Mark a habit done"` instead of `vicinae dmenu`, and its header comments are updated so no `vicinae` reference remains in the file
 - Given `README.md` Then `--dmenu`, `--placeholder` and `--prompt` are documented in English under `## Usage` with the stdin and stdout contract and exit codes
 - Given `sh scripts/install.sh` and `sh scripts/bench-cold-open.sh` on the release build Then cold-open and resident first-frame times stay within 10 ms of the baseline in `docs/MVP-SCOPE.md` and are recorded there
 
-**Touches:** `~/.dotfiles/bin/utils/beaverhabits`, `README.md`, `docs/MVP-SCOPE.md`
-**Done when:** `grep -c 'vicinae' ~/.dotfiles/bin/utils/beaverhabits` prints `0`, `sh scripts/bench-cold-open.sh` prints its median lines, and `cargo test` prints `test result: ok`
+**Touches:** `README.md`, `docs/MVP-SCOPE.md`
+**Done when:** `sh scripts/bench-cold-open.sh` prints its median lines, and `cargo test` prints `test result: ok`
 **Refactor:** none
