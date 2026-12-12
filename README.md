@@ -103,7 +103,7 @@ The script file must be executable. By default the launcher reads `~/.dotfiles/b
 
 ### Configuration
 
-Optional file `$XDG_CONFIG_HOME/noir-launcher/config.json`, fallback `~/.config/noir-launcher/config.json`. A missing file means defaults with no setup. Type `settings` or `config` in the launcher to create `config.json` with defaults if missing and open it in `$VISUAL` or `$EDITOR` (inside the configured terminal), falling back to `xdg-open`. The file is read once at startup; a running daemon picks changes up after a restart. Invalid JSON or an invalid value falls back to the default for that key and prints one warning line to stderr. Unknown keys are ignored. Every key is optional.
+Optional file `$XDG_CONFIG_HOME/noir-launcher/config.json`, fallback `~/.config/noir-launcher/config.json`. A missing file means defaults with no setup. Type `settings` or `config` in the launcher to create `config.json` with defaults if missing and open it in `$VISUAL` or `$EDITOR` (inside the configured terminal), falling back to `xdg-open`. The running daemon watches the file and applies a save within a moment: theme, window width, top margin, `max_results`, `terminal` and `script_dirs` (the app and script index rebuilds). `--dmenu` windows read the file when they start. Invalid JSON or an invalid value falls back to the default for that key and prints one warning line to stderr. Unknown keys are ignored. Every key is optional.
 
 Precedence is environment variable, then config, then default: `NOIR_LAUNCHER_SCRIPT_DIRS` and `TERMINAL` keep working and win over the file when set (an empty `TERMINAL` counts as unset).
 

@@ -1077,6 +1077,8 @@ fn build_window(
         });
     }
 
+    watch_config(&window, &catalog, &refresh_list, &entry, &scrolled);
+
     let reindex_pending = Rc::new(Cell::new(false));
     window.connect_hide(move |window| {
         exit_modes();
@@ -1250,18 +1252,94 @@ fn move_selection(list_box: &ListBox, delta: i32) {
     }
 }
 
+thread_local! {
+    static CSS_PROVIDER: RefCell<Option<CssProvider>> = const { RefCell::new(None) };
+}
+
+/// Renders the themed CSS from the current config. The first call registers one provider
+/// on the display; later calls (config reload) reload that same provider in place.
 fn load_css() {
     let css = config::render_css(include_str!("style.css"), &config::get().theme);
     debug_assert!(!css.contains("{{"));
-    let provider = CssProvider::new();
-    provider.load_from_data(&css);
-    if let Some(display) = gdk::Display::default() {
-        gtk4::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-    }
+    CSS_PROVIDER.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if let Some(provider) = slot.as_ref() {
+            provider.load_from_data(&css);
+            return;
+        }
+        let provider = CssProvider::new();
+        provider.load_from_data(&css);
+        if let Some(display) = gdk::Display::default() {
+            gtk4::style_context_add_provider_for_display(
+                &display,
+                &provider,
+                gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+        *slot = Some(provider);
+    });
+}
+
+/// Watches `config.json` and applies every save to the running window: theme, width, top
+/// margin and the catalog (script directories). Editors save by renaming a temp file over
+/// the target, so the monitor watches moves and a short debounce merges the event burst.
+fn watch_config<F: Fn(&str, bool) + 'static>(
+    window: &ApplicationWindow,
+    catalog: &Rc<RefCell<Vec<SearchItem>>>,
+    refresh_list: &Rc<F>,
+    entry: &Entry,
+    scrolled: &ScrolledWindow,
+) {
+    let Some(path) = config::resolved_config_path() else {
+        return;
+    };
+    let monitor = match gio::File::for_path(&path)
+        .monitor_file(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE)
+    {
+        Ok(monitor) => monitor,
+        Err(error) => {
+            eprintln!(
+                "noir-launcher: config: cannot watch {}: {error}",
+                path.display()
+            );
+            return;
+        }
+    };
+    let pending = Rc::new(Cell::new(false));
+    let window = window.downgrade();
+    let catalog = Rc::clone(catalog);
+    let refresh_list = Rc::clone(refresh_list);
+    let entry = entry.clone();
+    let scrolled = scrolled.clone();
+    monitor.connect_changed(move |_, _, _, event| {
+        use gio::FileMonitorEvent::{ChangesDoneHint, Created, MovedIn, Renamed};
+        if !matches!(event, ChangesDoneHint | Created | MovedIn | Renamed) || pending.replace(true)
+        {
+            return;
+        }
+        let pending = Rc::clone(&pending);
+        let window = window.clone();
+        let catalog = Rc::clone(&catalog);
+        let refresh_list = Rc::clone(&refresh_list);
+        let entry = entry.clone();
+        let scrolled = scrolled.clone();
+        glib::timeout_add_local_once(Duration::from_millis(150), move || {
+            pending.set(false);
+            let Some(window) = window.upgrade() else {
+                return;
+            };
+            let config = config::reload();
+            load_css();
+            window.set_default_size(config.window.width as i32, -1);
+            window.set_margin(Edge::Top, config.window.top_margin as i32);
+            *catalog.borrow_mut() = build_catalog();
+            if window.is_visible() {
+                refresh_list(&entry.text(), scrolled.is_visible());
+            }
+        });
+    });
+    // The monitor lives as long as the process: one resident window per daemon.
+    std::mem::forget(monitor);
 }
 
 #[cfg(test)]
