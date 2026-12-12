@@ -124,6 +124,15 @@ mod tests {
     }
 
     #[test]
+    fn rank_lines_prefers_exact_slash_command_prefix() {
+        let parsed = parse_lines(
+            "https://akitaonrails.com/2026/04/20/clean-code-para-agentes-de-ia/\n/clear - Clear clipboard history\n",
+        );
+        let ranked = rank_lines("/clear", &parsed);
+        assert_eq!(ranked[0].text, "/clear - Clear clipboard history");
+    }
+
+    #[test]
     fn rank_lines_drops_non_matches() {
         let input = lines(&["firefox", "ghostty"]);
         assert_eq!(rank_lines("fire", &input), lines(&["firefox"]));

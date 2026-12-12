@@ -553,7 +553,15 @@ pub fn run_dmenu(
                 });
             }
 
+            {
+                let entry = entry.clone();
+                window.connect_show(move |_| {
+                    entry.grab_focus();
+                });
+            }
+
             window.present();
+            entry.grab_focus();
         });
     }
 
