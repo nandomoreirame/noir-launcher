@@ -21,7 +21,6 @@ fn resolve_terminal(env: Option<&str>, config: Option<&str>) -> String {
 
 /// Builds the command vector to open `path` in `$VISUAL` or `$EDITOR` inside
 /// the configured terminal, falling back to `xdg-open` when neither is set.
-#[allow(dead_code)]
 fn resolve_editor_command(
     visual: Option<&str>,
     editor: Option<&str>,
@@ -88,6 +87,44 @@ pub fn execute_item(item: &SearchItem) -> Execution {
             Execution::Dismiss
         }
         EntryKind::Submenu { .. } => Execution::KeepOpen,
+        EntryKind::Settings => open_config_in_editor(),
+    }
+}
+
+fn open_config_in_editor() -> Execution {
+    let Some(path) = config::resolved_config_path() else {
+        eprintln!("noir-launcher: could not resolve config path");
+        return Execution::Dismiss;
+    };
+    if let Err(error) = config::ensure_config_file(&path) {
+        eprintln!(
+            "noir-launcher: could not create {}: {error}",
+            path.display()
+        );
+        return Execution::Dismiss;
+    }
+    let term = resolve_terminal(
+        env::var("TERMINAL").ok().as_deref(),
+        Some(config::get().terminal.as_str()),
+    );
+    let args = resolve_editor_command(
+        env::var("VISUAL").ok().as_deref(),
+        env::var("EDITOR").ok().as_deref(),
+        &term,
+        &path,
+    );
+    if Command::new("setsid")
+        .arg("-f")
+        .args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .is_ok()
+    {
+        Execution::Launched
+    } else {
+        Execution::Dismiss
     }
 }
 

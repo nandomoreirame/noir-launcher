@@ -28,6 +28,7 @@ pub enum EntryKind {
     Submenu {
         category: String,
     },
+    Settings,
 }
 
 /// Unified searchable entry in the launcher.
@@ -177,7 +178,8 @@ pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchIte
             EntryKind::Calc { .. }
             | EntryKind::Copy { .. }
             | EntryKind::Emoji { .. }
-            | EntryKind::Submenu { .. } => false,
+            | EntryKind::Submenu { .. }
+            | EntryKind::Settings => false,
         })
         .cloned()
         .collect()
@@ -385,5 +387,26 @@ mod tests {
                 result: "4".to_string(),
             }
         );
+    }
+
+    #[test]
+    fn settings_entry_matches_settings_and_config_queries() {
+        let items = vec![SearchItem {
+            title: "Settings".to_string(),
+            subtitle: "Open config.json in default editor".to_string(),
+            keywords: vec![
+                "settings".to_string(),
+                "config".to_string(),
+                "config.json".to_string(),
+            ],
+            kind: EntryKind::Settings,
+        }];
+        let by_settings = rank_items("settings", &items, 8, &UsageStore::default());
+        assert_eq!(by_settings.len(), 1);
+        assert_eq!(by_settings[0].kind, EntryKind::Settings);
+
+        let by_config = rank_items("config", &items, 8, &UsageStore::default());
+        assert_eq!(by_config.len(), 1);
+        assert_eq!(by_config[0].kind, EntryKind::Settings);
     }
 }

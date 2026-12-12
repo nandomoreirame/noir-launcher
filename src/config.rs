@@ -331,7 +331,6 @@ pub fn parse_config(json: &str, home: Option<&Path>) -> (Config, Vec<String>) {
     (config, warnings)
 }
 
-#[allow(dead_code)]
 const DEFAULT_CONFIG_JSON: &str = r##"{
   "window": { "width": 640, "top_margin": 280, "max_results": 8 },
   "terminal": "ghostty",
@@ -352,7 +351,6 @@ const DEFAULT_CONFIG_JSON: &str = r##"{
 "##;
 
 /// Resolves the active config path from the current process environment.
-#[allow(dead_code)]
 pub fn resolved_config_path() -> Option<PathBuf> {
     let xdg = std::env::var_os("XDG_CONFIG_HOME");
     let home = std::env::var_os("HOME");
@@ -363,7 +361,6 @@ pub fn resolved_config_path() -> Option<PathBuf> {
 }
 
 /// Creates `path` with the default config template if it does not exist yet.
-#[allow(dead_code)]
 pub fn ensure_config_file(path: &Path) -> std::io::Result<()> {
     use std::io::Write as _;
 

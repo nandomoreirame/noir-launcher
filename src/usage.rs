@@ -148,7 +148,10 @@ pub fn usage_key(item: &SearchItem) -> Option<String> {
         EntryKind::App { exec, .. } => Some(format!("app:{exec}")),
         EntryKind::Script { path, .. } => Some(format!("script:{path}")),
         EntryKind::Emoji { glyph } => Some(crate::emojis::usage_key_for(glyph)),
-        EntryKind::Calc { .. } | EntryKind::Copy { .. } | EntryKind::Submenu { .. } => None,
+        EntryKind::Calc { .. }
+        | EntryKind::Copy { .. }
+        | EntryKind::Submenu { .. }
+        | EntryKind::Settings => None,
     }
 }
 

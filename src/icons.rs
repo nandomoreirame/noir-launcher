@@ -81,6 +81,7 @@ pub fn glyph_for(kind: &EntryKind) -> Option<Glyph> {
         EntryKind::Calc { .. } => Some(Glyph::Calculator),
         EntryKind::Copy { .. } => Some(Glyph::Terminal),
         EntryKind::Submenu { .. } => Some(Glyph::Folder),
+        EntryKind::Settings => Some(Glyph::Settings),
         EntryKind::Script { category, .. } => Some(if category.eq_ignore_ascii_case("Install") {
             Glyph::Package
         } else if category.eq_ignore_ascii_case("Webapps") {
@@ -237,5 +238,6 @@ mod tests {
             }),
             None
         );
+        assert_eq!(glyph_for(&EntryKind::Settings), Some(Glyph::Settings));
     }
 }

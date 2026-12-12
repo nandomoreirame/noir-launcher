@@ -135,6 +135,19 @@ fn build_catalog() -> Vec<SearchItem> {
         });
     }
 
+    items.push(SearchItem {
+        title: "Settings".to_string(),
+        subtitle: "Open config.json in default editor".to_string(),
+        keywords: vec![
+            "settings".to_string(),
+            "config".to_string(),
+            "config.json".to_string(),
+            "theme".to_string(),
+            "preferences".to_string(),
+        ],
+        kind: EntryKind::Settings,
+    });
+
     items.extend(load_desktop_apps().into_iter().map(SearchItem::from));
     items
 }
@@ -1195,6 +1208,7 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
                 .find(|known| known.eq_ignore_ascii_case(category))
                 .unwrap_or("Script"),
             EntryKind::Submenu { .. } => "Menu",
+            EntryKind::Settings => "Settings",
         };
         let category = Label::new(Some(category_text));
         category.set_width_request(88);
