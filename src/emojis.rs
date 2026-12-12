@@ -117,6 +117,16 @@ mod tests {
     }
 
     #[test]
+    fn catalog_excludes_skin_tone_modifiers() {
+        assert!(catalog().iter().all(|emoji| {
+            !emoji
+                .glyph
+                .chars()
+                .any(|ch| ('\u{1F3FB}'..='\u{1F3FF}').contains(&ch))
+        }));
+    }
+
+    #[test]
     fn usage_breaks_emoji_ties() {
         let mut usage = UsageStore::default();
         usage.record("emoji:\u{1F525}");
