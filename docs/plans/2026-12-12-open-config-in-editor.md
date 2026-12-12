@@ -4,7 +4,7 @@
 
 **Goal:** Add a built-in Settings entry (`settings` / `config`) to the launcher that creates `~/.config/noir-launcher/config.json` with defaults if missing and opens it in the user's default editor.
 **Origin:** /dev implement
-**Status:** in progress
+**Status:** done
 **Out of scope:** Graphical settings UI, CLI `--config` flag, automatic live reload without daemon restart.
 **Total Tasks:** 2
 
