@@ -16,7 +16,6 @@ pub struct DesktopApp {
     pub exec: String,
     pub icon: Option<String>,
     pub terminal: bool,
-    pub webapp: bool,
 }
 
 /// Parses the `[Desktop Entry]` section of a `.desktop` file.
@@ -32,7 +31,6 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
     let mut terminal = false;
     let mut no_display = false;
     let mut hidden = false;
-    let mut webapp_marker = false;
 
     for raw_line in content.lines() {
         let line = raw_line.trim();
@@ -67,14 +65,6 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
             "Terminal" => terminal = val.eq_ignore_ascii_case("true"),
             "NoDisplay" => no_display = val.eq_ignore_ascii_case("true"),
             "Hidden" => hidden = val.eq_ignore_ascii_case("true"),
-            "X-Webappbar-Id" if !val.is_empty() => webapp_marker = true,
-            "Categories"
-                if val
-                    .split(';')
-                    .any(|c| c.trim().eq_ignore_ascii_case("WebApp")) =>
-            {
-                webapp_marker = true
-            }
             _ => {}
         }
     }
@@ -86,11 +76,6 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
     let name = name.filter(|s| !s.is_empty())?;
     let exec = exec.filter(|s| !s.is_empty())?;
 
-    let webapp = webapp_marker
-        || exec.contains("--app=")
-        || exec.contains("--app-id=")
-        || exec.contains("webapp-launch");
-
     Some(DesktopApp {
         name,
         generic_name,
@@ -99,7 +84,6 @@ pub fn parse_desktop_entry(content: &str) -> Option<DesktopApp> {
         exec,
         icon,
         terminal,
-        webapp,
     })
 }
 
@@ -338,24 +322,5 @@ Name=Some Link
 URL=https://example.com
 ";
         assert_eq!(parse_desktop_entry(not_app), None);
-    }
-
-    #[test]
-    fn detects_webapp_desktop_entries() {
-        let entry = |extra: &str, exec: &str| {
-            format!("[Desktop Entry]\nType=Application\nName=Demo\nExec={exec}\n{extra}\n")
-        };
-        for (extra, exec) in [
-            ("X-Webappbar-Id=Gemini", "launcher --app=https://x.test"),
-            ("Categories=Network;WebApp;", "launcher"),
-            ("", "chromium --app=https://example.com"),
-            ("", "chrome --app-id=abc"),
-            ("", "webapp-launch https://x.test"),
-        ] {
-            let app = parse_desktop_entry(&entry(extra, exec)).unwrap();
-            assert!(app.webapp, "{extra} {exec}");
-        }
-        let regular = entry("Categories=Network;WebBrowser;", "firefox %u");
-        assert!(!parse_desktop_entry(&regular).unwrap().webapp);
     }
 }

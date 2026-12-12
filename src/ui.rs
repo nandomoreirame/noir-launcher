@@ -107,7 +107,6 @@ fn build_catalog() -> Vec<SearchItem> {
         ("Apps", "Installed applications"),
         ("Scripts", "Scripts from ~/.dotfiles"),
         ("Install", "Install programs and packages"),
-        ("Webapps", "Installed web apps"),
         ("System", "Maintenance, backup and cleanup"),
     ] {
         items.push(SearchItem {
@@ -158,7 +157,6 @@ impl From<DesktopApp> for SearchItem {
                 exec: app.exec,
                 terminal: app.terminal,
                 icon: app.icon,
-                webapp: app.webapp,
             },
         }
     }
@@ -1174,9 +1172,8 @@ fn populate_list(list_box: &ListBox, items: &[SearchItem]) {
             EntryKind::Calc { .. } => "Calculator",
             EntryKind::Copy { .. } => "Copy",
             EntryKind::Emoji { .. } => "Emoji",
-            EntryKind::App { webapp: true, .. } => "Webapp",
             EntryKind::App { .. } => "Application",
-            EntryKind::Script { category, .. } => ["Install", "Webapps", "System"]
+            EntryKind::Script { category, .. } => ["Install", "System"]
                 .into_iter()
                 .find(|known| known.eq_ignore_ascii_case(category))
                 .unwrap_or("Script"),

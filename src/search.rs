@@ -12,7 +12,6 @@ pub enum EntryKind {
         exec: String,
         terminal: bool,
         icon: Option<String>,
-        webapp: bool,
     },
     Script {
         path: String,
@@ -168,15 +167,12 @@ pub fn top_level_entries(items: &[SearchItem]) -> Vec<SearchItem> {
         .collect()
 }
 
-/// Filters items belonging to a given submenu category (`Apps`, `Scripts`, `Install`, `Webapps`, `System`).
+/// Filters items belonging to a given submenu category (`Apps`, `Scripts`, `Install`, `System`).
 pub fn filter_by_category(category: &str, items: &[SearchItem]) -> Vec<SearchItem> {
     items
         .iter()
         .filter(|item| match &item.kind {
-            EntryKind::App { webapp, .. } => {
-                category.eq_ignore_ascii_case("Apps")
-                    || (*webapp && category.eq_ignore_ascii_case("Webapps"))
-            }
+            EntryKind::App { .. } => category.eq_ignore_ascii_case("Apps"),
             EntryKind::Script { category: cat, .. } => cat.eq_ignore_ascii_case(category),
             EntryKind::Calc { .. }
             | EntryKind::Copy { .. }
@@ -250,7 +246,6 @@ mod tests {
                 exec: title.into(),
                 terminal: false,
                 icon: None,
-                webapp: false,
             },
         }
     }
@@ -370,19 +365,6 @@ mod tests {
     }
 
     #[test]
-    fn filter_by_category_includes_webapps_in_webapps_submenu() {
-        let mut web = app("Gemini");
-        if let EntryKind::App { webapp, .. } = &mut web.kind {
-            *webapp = true;
-        }
-        let items = [app("Editor"), web];
-        let webapps = filter_by_category("Webapps", &items);
-        assert_eq!(webapps.len(), 1);
-        assert_eq!(webapps[0].title, "Gemini");
-        assert_eq!(filter_by_category("Apps", &items).len(), 2);
-    }
-
-    #[test]
     fn puts_calc_result_first_when_query_is_math() {
         let items = vec![SearchItem {
             title: "2048".to_string(),
@@ -392,7 +374,6 @@ mod tests {
                 exec: "2048".to_string(),
                 terminal: false,
                 icon: None,
-                webapp: false,
             },
         }];
         let ranked = rank_items("2+2", &items, 8, &UsageStore::default());
