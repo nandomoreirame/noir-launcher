@@ -84,7 +84,7 @@ Add a header comment near the top of a script, within its first 40 lines:
 |---|---|---|
 | `title` | yes | Name shown in the list. A script without a title is not listed. |
 | `description` | no | Text shown next to the title. |
-| `category` | no | `Install`, `Webapps`, `System` or `Scripts` (the default). |
+| `category` | no | `Install`, `System` or `Scripts` (the default). |
 | `keywords` | no | Extra words that match a search. |
 | `terminal` | no | `true` runs the script in a terminal. |
 | `output` | no | `true` answers inline: typing runs the script and shows stdout in an output block with a copy row. |
