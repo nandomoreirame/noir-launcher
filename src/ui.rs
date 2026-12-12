@@ -326,6 +326,7 @@ pub fn run_dmenu(
         let lines = Rc::clone(&lines);
         let exit_code = Rc::clone(&exit_code);
         app.connect_activate(move |app| {
+            load_css();
             let window = layer_window(app, 640);
             let seen_active = Rc::new(Cell::new(false));
 
